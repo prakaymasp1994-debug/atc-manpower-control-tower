@@ -1,0 +1,2331 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ATC Manpower Control Tower | Daily Tracking • Dashboard • Google Sheet Sync</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #F1F5FA;
+      --bg-card: #FFFFFF;
+      --bg-subtle: #F8FAFC;
+      --bg-header: #0B2545;
+      --bg-bar: #FFFFFF;
+      --border-card: #E2E8F0;
+      --border-subtle: #EEF2F7;
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.05);
+      --pill-bg: #FFFFFF;
+      --pill-border: #CBD5E1;
+      --pill-text: #334155;
+      --pill-active-bg: #0B2545;
+      --pill-active-text: #FFFFFF;
+    }
+
+    html[data-theme="dark"] {
+      --bg-page: #070B14;
+      --bg-card: #0F172A;
+      --bg-subtle: #162033;
+      --bg-header: #050911;
+      --bg-bar: #0B1220;
+      --border-card: #1E293B;
+      --border-subtle: #1E293B;
+      --text-main: #F1F5F9;
+      --text-muted: #94A3B8;
+      --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.35);
+      --pill-bg: #111827;
+      --pill-border: #334155;
+      --pill-text: #CBD5E1;
+      --pill-active-bg: #06B6D4;
+      --pill-active-text: #04131D;
+    }
+
+    body {
+      font-family: 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    html[data-theme="dark"] body {
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(6, 182, 212, 0.09), transparent 35%),
+        radial-gradient(circle at 88% 90%, rgba(16, 185, 129, 0.07), transparent 35%);
+    }
+
+    .ui-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      box-shadow: var(--shadow-card);
+    }
+    .ui-subtle {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-subtle);
+    }
+    .ui-select {
+      background: var(--bg-subtle);
+      border: 1px solid var(--pill-border);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .text-muted { color: var(--text-muted); }
+    .tabular { font-variant-numeric: tabular-nums; }
+
+    /* Primary 3-Page App Navigation */
+    .main-nav-btn {
+      padding: 7px 14px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #CBD5E1;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .main-nav-btn:hover { background: rgba(255, 255, 255, 0.1); color: #FFFFFF; }
+    .main-nav-btn.active {
+      background: #FFFFFF;
+      color: #0B2545;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+    }
+
+    .sub-tab { color: var(--text-muted); border-bottom: 2.5px solid transparent; transition: all 0.15s ease; }
+    .sub-tab:hover { color: var(--text-main); }
+    .sub-tab.active { color: #1D63ED; border-bottom-color: #1D63ED; font-weight: 700; }
+    html[data-theme="dark"] .sub-tab.active { color: #22D3EE; border-bottom-color: #22D3EE; }
+
+    .slicer-pill {
+      background: var(--pill-bg);
+      border: 1px solid var(--pill-border);
+      color: var(--pill-text);
+      transition: all 0.14s ease;
+    }
+    .slicer-pill.active {
+      background: var(--pill-active-bg);
+      color: var(--pill-active-text);
+      border-color: var(--pill-active-bg);
+      font-weight: 700;
+    }
+
+    /* Crisp Light-Surface Input Card */
+    .dt-card {
+      background: #FFFFFF;
+      color: #0F172A;
+      border: 1px solid #E2E8F0;
+      border-radius: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+    }
+    .att-select {
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1.5px solid #CBD5E1;
+      cursor: pointer;
+    }
+    .att-select:focus { outline: none; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
+    .att-select.att-Present { background: #ECFDF5; color: #065F46; border-color: #34D399; }
+    .att-select.att-Late    { background: #FFFBEB; color: #92400E; border-color: #FBBF24; }
+    .att-select.att-Sick    { background: #F0F9FF; color: #075985; border-color: #38BDF8; }
+    .att-select.att-Leave   { background: #EEF2FF; color: #3730A3; border-color: #818CF8; }
+    .att-select.att-Absent  { background: #FFF1F2; color: #9F1239; border-color: #FB7185; }
+    .att-select.att-Off     { background: #F1F5F9; color: #334155; border-color: #94A3B8; }
+
+    .compact-select {
+      border: 1px solid #CBD5E1;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 500;
+      background: #FFFFFF;
+      color: #0F172A;
+    }
+    .compact-select:focus { outline: none; border-color: #2563EB; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15); }
+    .compact-select.changed { border-color: #D97706; background: #FEF3C7; color: #92400E; font-weight: 700; }
+
+    tr.row-reallocated { background-color: #FFFBEB !important; }
+    tr.row-absent      { background-color: #FFF1F2 !important; }
+    tr.row-leave       { background-color: #F0F9FF !important; }
+    tr.row-late        { background-color: #FEFCE8 !important; }
+
+    .spin { animation: spin 0.9s linear infinite; display: inline-block; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .pulse-dot {
+      width: 8px; height: 8px; border-radius: 999px; background: #10B981;
+      display: inline-block;
+      box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+      70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+    .toast-enter { animation: slideUp 0.22s ease-out; }
+    @keyframes slideUp {
+      from { transform: translateY(14px); opacity: 0; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #FFFFFF !important; color: #0F172A !important; }
+      .ui-card { break-inside: avoid; box-shadow: none !important; }
+    }
+  </style>
+</head>
+<body class="antialiased min-h-screen flex flex-col">
+
+  <!-- ====================================================================== -->
+  <!-- TOP APP SHELL: ATC MANPOWER CONTROL TOWER                              -->
+  <!-- ====================================================================== -->
+  <header class="sticky top-0 z-40 shadow-lg" style="background: var(--bg-header); color: #FFFFFF;">
+    <div class="max-w-[1520px] mx-auto px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+
+      <!-- Left: Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center font-extrabold text-slate-950 text-sm shadow">
+          ATC
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-blue-500/30 border border-blue-400/40 text-[10px] font-bold uppercase tracking-wider text-blue-100">AutoCorp × PB • DBN DC</span>
+            <span id="hdrSheetStatus" class="inline-flex items-center gap-1.5 text-[11px] text-amber-300 font-semibold cursor-pointer hover:underline" onclick="switchMainPage('settings')" title="คลิกเพื่อตั้งค่า Google Sheet">
+              ● โหมดข้อมูลในเครื่อง (ยังไม่เชื่อมชีต)
+            </span>
+          </div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight mt-0.5">ATC Manpower Control Tower</h1>
+        </div>
+      </div>
+
+      <!-- Center: 3 PRIMARY NAVIGATION TABS (Default = Daily Tracking) -->
+      <nav class="no-print flex flex-wrap items-center gap-1 bg-white/10 p-1 rounded-xl border border-white/15">
+        <button onclick="switchMainPage('tracking')" id="nav-tracking" class="main-nav-btn active">
+          <span>📝</span>
+          <span>Daily Tracking (HR)</span>
+          <span id="navDirtyBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-400 text-slate-950">ยังไม่บันทึก</span>
+        </button>
+        <button onclick="switchMainPage('dashboard')" id="nav-dashboard" class="main-nav-btn">
+          <span>📊</span>
+          <span>Dashboard</span>
+          <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300">LIVE</span>
+        </button>
+        <button onclick="switchMainPage('settings')" id="nav-settings" class="main-nav-btn">
+          <span>⚙️</span>
+          <span>ตั้งค่า / เชื่อมต่อชีต</span>
+          <span id="navSheetDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+        </button>
+      </nav>
+
+      <!-- Right: Global Date Selector + Context Actions -->
+      <div class="no-print flex flex-wrap items-center gap-2 text-xs">
+        <div class="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-lg px-2.5 py-1.5">
+          <span class="text-blue-200 font-medium">วันที่:</span>
+          <input id="appDate" type="date" onchange="onDateChange()" class="bg-transparent text-white font-bold focus:outline-none cursor-pointer" />
+        </div>
+
+        <!-- Daily Tracking Header Actions -->
+        <div id="headerActions-tracking" class="flex items-center gap-1.5">
+          <button onclick="syncFromGoogleSheet(false)" id="btnQuickSync" class="px-3 py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-bold transition flex items-center gap-1.5" title="ดึงข้อมูลพนักงานล่าสุดจาก Google Sheet">
+            <span id="quickSyncIcon">🔄</span>
+            <span class="hidden sm:inline">Sync จากชีต</span>
+          </button>
+          <button onclick="saveDailyTracking()" id="btnSaveMain" class="px-5 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold shadow-md transition flex items-center gap-1.5 text-xs sm:text-sm">
+            <span>💾</span>
+            <span>บันทึก</span>
+          </button>
+        </div>
+
+        <!-- Dashboard Header Actions -->
+        <div id="headerActions-dashboard" class="hidden flex items-center gap-1.5">
+          <button onclick="syncFromGoogleSheet(false)" class="px-2.5 py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-200 font-semibold transition">
+            🔄 Sync ชีต
+          </button>
+          <button onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-cyan-300 font-semibold flex items-center gap-1 transition">
+            <span id="themeIcon">🌙</span>
+            <span id="themeLabel" class="hidden sm:inline">Dark TV</span>
+          </button>
+          <button onclick="exportDashboardCSV()" class="px-2.5 py-1.5 rounded-lg bg-[#1D63ED] hover:bg-blue-600 text-white font-semibold transition">
+            ⬇ CSV
+          </button>
+          <button onclick="window.print()" class="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-blue-100 font-medium transition" title="พิมพ์ / PDF">
+            🖨
+          </button>
+        </div>
+
+        <!-- Settings Header Action -->
+        <div id="headerActions-settings" class="hidden flex items-center gap-1.5">
+          <button onclick="syncFromGoogleSheet(false)" class="px-4 py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold shadow transition flex items-center gap-1.5">
+            <span>🔄</span> <span>Sync จากชีตเดี๋ยวนี้</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ====================================================================== -->
+  <!-- PAGE 1 (DEFAULT): DAILY TRACKING (HR)                                  -->
+  <!-- ====================================================================== -->
+  <div id="page-tracking" class="flex-1 flex flex-col">
+
+    <!-- Quick Action & Workflow Bar -->
+    <div class="bg-white text-slate-800 border-b border-slate-200 sticky top-[64px] z-30">
+      <div class="max-w-[1520px] mx-auto px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="workflowBadge" class="px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold text-[11px]">สถานะ: Draft (รอหัวหน้างานยืนยัน)</span>
+          <button onclick="markAllPresent()" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold transition">✓ เช็กมาปกติทุกคน</button>
+          <button onclick="copyYesterday()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 font-semibold transition">📋 คัดลอกวันก่อนหน้า</button>
+          <button onclick="openAddSubModal()" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-semibold transition">+ เพิ่ม SUB รายวัน</button>
+          <button onclick="loadDemoDay()" class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold transition">✨ โหลดตัวอย่างวันทำงาน</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openVerifyModal()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 font-semibold text-slate-700 transition">✅ หัวหน้างานยืนยัน</button>
+          <button onclick="exportDailyCSV()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold transition">⬇ Export CSV</button>
+          <button onclick="exportReallocCSV()" class="px-2.5 py-1.5 rounded-lg border border-amber-400 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold transition">🔄 Export โยกคน</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="max-w-[1520px] w-full mx-auto px-5 py-4 space-y-4 flex-1">
+
+      <!-- 7 Live Summary Cards -->
+      <section class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 tabular">
+        <div class="dt-card p-3.5 border-l-4 border-l-slate-800">
+          <div class="text-[11px] text-slate-500 font-semibold">กำลังพลทั้งหมด</div>
+          <div id="sumTotal" class="text-2xl font-bold text-slate-900 mt-0.5">86</div>
+          <div id="sumTotalSub" class="text-[10px] text-slate-400">PB 34 • Sub 52</div>
+        </div>
+        <div class="dt-card p-3.5 border-l-4 border-l-emerald-500 cursor-pointer hover:bg-emerald-50/40" onclick="quickFilterStatus('Present')">
+          <div class="text-[11px] text-emerald-700 font-semibold">✓ มาทำงานปกติ</div>
+          <div id="sumPresent" class="text-2xl font-bold text-emerald-700 mt-0.5">86</div>
+          <div id="sumAttendRate" class="text-[10px] text-emerald-600 font-semibold">อัตราเข้างาน 100%</div>
+        </div>
+        <div class="dt-card p-3.5 border-l-4 border-l-amber-500 cursor-pointer hover:bg-amber-50/40" onclick="quickFilterStatus('Late')">
+          <div class="text-[11px] text-amber-700 font-semibold">⏰ มาสาย (Late)</div>
+          <div id="sumLate" class="text-2xl font-bold text-amber-600 mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400">คลิกกรองรายชื่อ</div>
+        </div>
+        <div class="dt-card p-3.5 border-l-4 border-l-sky-500 cursor-pointer hover:bg-sky-50/40" onclick="quickFilterStatus('LeaveAny')">
+          <div class="text-[11px] text-sky-700 font-semibold">🩺 ลาป่วย / ลากิจ</div>
+          <div id="sumLeave" class="text-2xl font-bold text-sky-700 mt-0.5">0</div>
+          <div id="sumLeaveSplit" class="text-[10px] text-slate-400">ป่วย 0 • กิจ 0</div>
+        </div>
+        <div class="dt-card p-3.5 border-l-4 border-l-rose-500 cursor-pointer hover:bg-rose-50/40" onclick="quickFilterStatus('Absent')">
+          <div class="text-[11px] text-rose-700 font-semibold">✕ ขาดงาน (Absent)</div>
+          <div id="sumAbsent" class="text-2xl font-bold text-rose-600 mt-0.5">0</div>
+          <div class="text-[10px] text-rose-500">ไม่แจ้งล่วงหน้า</div>
+        </div>
+        <div class="dt-card p-3.5 border-l-4 border-l-violet-600 cursor-pointer hover:bg-violet-50/40" onclick="quickFilterStatus('Reallocated')">
+          <div class="text-[11px] text-violet-700 font-semibold">🔄 โดนโยกช่วยงาน</div>
+          <div id="sumRealloc" class="text-2xl font-bold text-violet-700 mt-0.5">0</div>
+          <div class="text-[10px] text-violet-600">ต่างจากหน้าที่หลัก</div>
+        </div>
+        <div class="dt-card p-3.5 border-l-4 border-l-orange-500">
+          <div class="text-[11px] text-orange-700 font-semibold">⚡ รวม OT วันนี้</div>
+          <div id="sumOT" class="text-2xl font-bold text-orange-600 mt-0.5">0 <span class="text-xs font-normal">ชม.</span></div>
+          <div id="sumOTPpl" class="text-[10px] text-slate-400">ทำ OT 0 คน</div>
+        </div>
+      </section>
+
+      <!-- Live Process Balance Strip -->
+      <section class="dt-card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold uppercase">LIVE PROCESS BALANCE</span>
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900">จำนวนคนปฏิบัติงานจริงแต่ละกระบวนการวันนี้ (อัปเดตสดขณะกรอก)</h2>
+          </div>
+          <span id="masterSourceHint" class="text-[11px] text-slate-500">แหล่งรายชื่อ: ฐานข้อมูลในแอป (86 Active) — เชื่อมต่อ Google Sheet ได้ที่แท็บ ⚙️ ตั้งค่า</span>
+        </div>
+        <div id="processFlowStrip" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-9 gap-2 tabular"></div>
+      </section>
+
+      <!-- Fast Entry Table -->
+      <section class="dt-card overflow-hidden">
+        <div class="p-4 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <input id="searchInput" oninput="renderTrackingTable()" type="text" placeholder="🔍 ค้นหาชื่อ / ชื่อเล่น / รหัส..." class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 w-52" />
+            <select id="fltChannel" onchange="renderTrackingTable()" class="compact-select">
+              <option value="ALL">ทุกช่องทาง (Channel)</option>
+              <option value="BQ">BQ</option>
+              <option value="Non-BQ">Non-BQ</option>
+              <option value="Online">Online</option>
+              <option value="Over all">Over all</option>
+            </select>
+            <select id="fltProcess" onchange="renderTrackingTable()" class="compact-select">
+              <option value="ALL">ทุกกระบวนการวันนี้</option>
+              <option value="Receiving Checker">Receiving Checker</option>
+              <option value="Receiving Putaway">Receiving Putaway</option>
+              <option value="Receiving Data Entry">Receiving Data Entry</option>
+              <option value="Forklift / Replenish">Forklift / Replenish</option>
+              <option value="CS / Billing">CS / Billing</option>
+              <option value="PICK">PICK</option>
+              <option value="QC">QC</option>
+              <option value="PACK">PACK</option>
+              <option value="บริหาร / สนับสนุน">บริหาร / สนับสนุน</option>
+            </select>
+            <select id="fltVendor" onchange="renderTrackingTable()" class="compact-select">
+              <option value="ALL">ทุกสังกัด (PB + Sub)</option>
+              <option value="PB">PB ประจำ</option>
+              <option value="SUB">เฉพาะ Subcontract</option>
+            </select>
+            <select id="fltStatus" onchange="renderTrackingTable()" class="compact-select">
+              <option value="ALL">ทุกสถานะเข้างาน</option>
+              <option value="Present">เฉพาะ มาปกติ</option>
+              <option value="Late">เฉพาะ มาสาย</option>
+              <option value="LeaveAny">เฉพาะ ลาป่วย/ลากิจ</option>
+              <option value="Absent">เฉพาะ ขาดงาน</option>
+              <option value="Reallocated">เฉพาะ 🔄 โดนโยกช่วยงาน</option>
+              <option value="NotPresent">เฉพาะ ไม่มาทำงาน (ลา+ขาด+หยุด)</option>
+            </select>
+            <button onclick="clearTrackingFilters()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 font-medium">ล้างตัวกรอง</button>
+          </div>
+          <div id="showingCount" class="text-xs font-semibold text-slate-500">แสดง 86 / 86 คน</div>
+        </div>
+
+        <!-- Bulk Reallocation Bar -->
+        <div id="bulkBar" class="hidden px-4 py-2.5 bg-indigo-950 text-white flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded bg-indigo-500 font-bold" id="bulkCount">เลือกแล้ว 0 คน</span>
+            <span class="text-indigo-200">สั่งโยกงานพร้อมกัน:</span>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="bulkTargetChannel" class="px-2.5 py-1 rounded bg-slate-900 border border-indigo-400 text-white text-xs">
+              <option value="">-- ช่องทางวันนี้ (ไม่เปลี่ยน) --</option>
+              <option value="BQ">โยกไป BQ</option>
+              <option value="Non-BQ">โยกไป Non-BQ</option>
+              <option value="Online">โยกไป Online</option>
+              <option value="Over all">โยกไป Over all</option>
+            </select>
+            <select id="bulkTargetProc" class="px-2.5 py-1 rounded bg-slate-900 border border-indigo-400 text-white text-xs">
+              <option value="">-- กระบวนการวันนี้ (เลือกเพื่อโยก) --</option>
+              <option value="Receiving Checker">Receiving Checker</option>
+              <option value="Receiving Putaway">Receiving Putaway</option>
+              <option value="Receiving Data Entry">Receiving Data Entry</option>
+              <option value="Forklift / Replenish">Forklift / Replenish</option>
+              <option value="CS / Billing">CS / Billing</option>
+              <option value="PICK">PICK</option>
+              <option value="QC">QC</option>
+              <option value="PACK">PACK</option>
+            </select>
+            <select id="bulkTargetOT" class="px-2 py-1 rounded bg-slate-900 border border-indigo-400 text-white text-xs">
+              <option value="">OT (ไม่เปลี่ยน)</option>
+              <option value="0">OT 0 ชม.</option>
+              <option value="1">OT 1 ชม.</option>
+              <option value="2">OT 2 ชม.</option>
+              <option value="3">OT 3 ชม.</option>
+            </select>
+            <button onclick="applyBulkUpdate()" class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold">🔄 ใช้กับคนที่เลือก</button>
+            <button onclick="clearSelection()" class="px-2 py-1 text-indigo-200 hover:text-white">ยกเลิก</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto max-h-[540px] overflow-y-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead class="sticky top-0 z-20 bg-slate-100 border-b border-slate-300 text-slate-700 font-bold text-[11px]">
+              <tr>
+                <th class="py-2.5 px-2.5 text-center w-9"><input id="chkAll" type="checkbox" onchange="toggleSelectAll(this.checked)" class="accent-indigo-600 cursor-pointer" /></th>
+                <th class="py-2.5 px-2.5 min-w-[180px]">พนักงาน / สังกัด</th>
+                <th class="py-2.5 px-2 min-w-[125px]">หน้าที่หลัก (Home)</th>
+                <th class="py-2.5 px-2 min-w-[175px]">สถานะเข้างานวันนี้</th>
+                <th class="py-2.5 px-2 w-20">กะ</th>
+                <th class="py-2.5 px-2 min-w-[115px]">ช่องทางวันนี้</th>
+                <th class="py-2.5 px-2 min-w-[170px]">กระบวนการที่ทำจริงวันนี้</th>
+                <th class="py-2.5 px-2 w-24 text-center">OT (ชม.)</th>
+                <th class="py-2.5 px-2.5 min-w-[155px]">หมายเหตุ / เหตุผลโยกงาน</th>
+              </tr>
+            </thead>
+            <tbody id="trackingBody" class="divide-y divide-slate-100 bg-white"></tbody>
+          </table>
+        </div>
+
+        <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500">
+          <span>💡 กด <b>💾 บันทึก</b> ปุ่มเดียว — ระบบจะอัปเดตหน้า <b>Dashboard</b> อัตโนมัติ (และส่งขึ้นชีต <code>Daily_Tracking</code> บน Google Sheet ทันทีหากเชื่อมต่อไว้)</span>
+          <span id="lastSavedLabel" class="font-semibold text-emerald-700"></span>
+        </div>
+      </section>
+
+      <!-- Daily Logs -->
+      <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="dt-card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-sm font-bold text-violet-800">🔄 รายชื่อคนที่โดนโยกไปช่วยกระบวนการ/ช่องทางอื่นวันนี้</h3>
+            <span id="reallocLogCnt" class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-700 text-xs font-bold">0 คน</span>
+          </div>
+          <div id="reallocLogList" class="space-y-1.5 text-xs max-h-44 overflow-y-auto"></div>
+        </div>
+        <div class="dt-card p-4">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-sm font-bold text-rose-700">🚨 รายชื่อ ขาด / ลา / มาสาย วันนี้</h3>
+            <span id="absLogCnt" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">0 คน</span>
+          </div>
+          <div id="absLogList" class="space-y-1.5 text-xs max-h-44 overflow-y-auto"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- PAGE 2: DASHBOARD (EXECUTIVE BI × DAILY CONTROL TOWER)                 -->
+  <!-- ====================================================================== -->
+  <div id="page-dashboard" class="hidden flex-1 flex flex-col">
+
+    <!-- Dashboard Sub-Navigation & Power BI Slicer Ribbon -->
+    <div class="no-print sticky top-[64px] z-30" style="background: var(--bg-bar); border-bottom: 1px solid var(--border-card);">
+      <div class="max-w-[1520px] mx-auto px-5 flex flex-wrap items-center justify-between gap-2 border-b" style="border-color: var(--border-subtle);">
+        <div class="flex items-center gap-5 text-xs overflow-x-auto">
+          <button onclick="setDashSubView('unified')" id="subtab-unified" class="sub-tab active py-2.5 whitespace-nowrap">📊 ภาพรวมทั้งหมด (Unified Overview)</button>
+          <button onclick="setDashSubView('exec')" id="subtab-exec" class="sub-tab py-2.5 whitespace-nowrap">🏢 โครงสร้างกำลังคน (Executive BI)</button>
+          <button onclick="setDashSubView('daily')" id="subtab-daily" class="sub-tab py-2.5 whitespace-nowrap">📡 ปฏิบัติการรายวัน-รายกะ (COE&amp;S Control Tower)</button>
+        </div>
+
+        <div class="flex items-center gap-2.5 py-1.5 text-[11px]">
+          <span id="dashSyncStatus" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 font-semibold">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> อัปเดตอัตโนมัติจาก Daily Tracking
+          </span>
+          <button onclick="switchMainPage('tracking')" class="text-blue-600 hover:underline font-bold">✎ แก้ไขข้อมูลวันนี้</button>
+        </div>
+      </div>
+
+      <div class="max-w-[1520px] mx-auto px-5 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="font-bold text-muted uppercase text-[10px] tracking-wider mr-1">Channel:</span>
+          <button onclick="setChannel('ALL')" data-ch="ALL" class="slicer-pill active px-2.5 py-1 rounded-full">ทั้งหมด</button>
+          <button onclick="setChannel('BQ')" data-ch="BQ" class="slicer-pill px-2.5 py-1 rounded-full">BQ</button>
+          <button onclick="setChannel('Non-BQ')" data-ch="Non-BQ" class="slicer-pill px-2.5 py-1 rounded-full">Non-BQ</button>
+          <button onclick="setChannel('Online')" data-ch="Online" class="slicer-pill px-2.5 py-1 rounded-full">Online</button>
+          <button onclick="setChannel('Over all')" data-ch="Over all" class="slicer-pill px-2.5 py-1 rounded-full">Over all</button>
+
+          <span class="h-4 w-px mx-1 hidden sm:inline-block" style="background:var(--border-card)"></span>
+
+          <select id="slicerAff" onchange="renderDashboard()" class="ui-select">
+            <option value="ALL">สังกัด: ทั้งหมด (PB+Sub)</option>
+            <option value="PB">เฉพาะ PB ประจำ</option>
+            <option value="Sub">เฉพาะ Subcontract</option>
+          </select>
+          <select id="slicerDept" onchange="renderDashboard()" class="ui-select">
+            <option value="ALL">แผนก: ทั้งหมด</option>
+            <option value="แผนก คลังสินค้า">แผนก คลังสินค้า</option>
+            <option value="แผนก CS">แผนก CS</option>
+          </select>
+          <select id="slicerStatus" onchange="renderDashboard()" class="ui-select">
+            <option value="Active">Master: Active</option>
+            <option value="ALL">Master: ทั้งหมด (รวม Inactive)</option>
+          </select>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="dashDataMode" onchange="renderDashboard()" class="ui-select font-bold">
+            <option value="live">🟢 ข้อมูลจริงจาก Daily Tracking (อัตโนมัติ)</option>
+            <option value="sim_peak">จำลองสถานการณ์: วันออร์เดอร์พีค (+25%)</option>
+            <option value="sim_absence">จำลองสถานการณ์: วัน SUB ขาด/ลาสูง</option>
+          </select>
+          <select id="shiftSelect" onchange="renderDashboard()" class="ui-select">
+            <option value="ALL">รวมทุกกะ (1+2+3)</option>
+            <option value="กะ 1">เฉพาะ กะ 1 (เช้า)</option>
+            <option value="กะ 2">เฉพาะ กะ 2 (บ่าย)</option>
+            <option value="กะ 3">เฉพาะ กะ 3 (ดึก/OT)</option>
+          </select>
+          <button onclick="resetDashFilters()" class="px-2.5 py-1 rounded-lg border text-muted font-medium hover:opacity-80" style="border-color:var(--pill-border);">รีเซ็ต</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="max-w-[1520px] w-full mx-auto px-5 py-5 space-y-5 flex-1">
+
+      <div id="dashUnsavedAlert" class="hidden rounded-xl border border-amber-400 bg-amber-50 text-amber-950 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <span>⚠ คุณมีการแก้ไขในหน้า <b>Daily Tracking</b> ที่ยังไม่ได้กดบันทึก — Dashboard กำลังแสดงข้อมูลที่บันทึกล่าสุด</span>
+        <div class="flex gap-2">
+          <button onclick="saveDailyTracking()" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">💾 บันทึกและอัปเดตทันที</button>
+          <button onclick="switchMainPage('tracking')" class="px-3 py-1 rounded-lg border border-amber-400 font-semibold">กลับไปหน้า Tracking</button>
+        </div>
+      </div>
+
+      <!-- 6 Unified KPI Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5 tabular">
+        <div class="ui-card p-4 border-t-[3px] border-t-emerald-500">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-muted">
+            <span>เข้างานจริง / แผนวันนี้</span>
+            <span id="kpiFillBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600">94%</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiActual" class="text-2xl font-bold">81</span>
+            <span id="kpiPlan" class="text-xs text-muted">/ 86 Plan</span>
+          </div>
+          <div class="mt-2 w-full h-1.5 rounded-full overflow-hidden" style="background:var(--border-subtle);">
+            <div id="kpiFillBar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width:94%"></div>
+          </div>
+          <div id="kpiGapNote" class="mt-1.5 text-[11px] font-semibold text-violet-600 truncate"></div>
+        </div>
+
+        <div class="ui-card p-4 border-t-[3px] border-t-blue-600">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-muted">
+            <span>ฐานกำลังพล (Master)</span>
+            <span id="kpiSubTag" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600">Sub 60.5%</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiMasterHC" class="text-2xl font-bold">86</span>
+            <span class="text-xs text-muted">คน (ตามตัวกรอง)</span>
+          </div>
+          <div class="mt-2 w-full h-1.5 rounded-full overflow-hidden flex" style="background:var(--border-subtle);">
+            <div id="barPB" class="bg-[#0B2545] h-full" style="width:40%"></div>
+            <div id="barSubFT" class="bg-blue-500 h-full" style="width:29%"></div>
+            <div id="barSubPT" class="bg-orange-400 h-full" style="width:31%"></div>
+          </div>
+          <div id="kpiMixText" class="mt-1.5 text-[10px] text-muted flex justify-between"></div>
+        </div>
+
+        <div class="ui-card p-4 border-t-[3px] border-t-amber-500">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-muted">
+            <span>OT วันนี้ &amp; ขาด/ลา</span>
+            <span class="text-[10px] font-bold text-amber-600">CAP 120 ชม.</span>
+          </div>
+          <div class="mt-2 flex items-baseline justify-between">
+            <div><span id="kpiOT" class="text-2xl font-bold text-amber-500">0</span> <span class="text-xs text-muted">ชม.</span></div>
+            <div class="text-right"><span id="kpiAbsRate" class="text-base font-bold text-rose-500">0%</span> <span class="text-[10px] text-muted">ขาด/ลา</span></div>
+          </div>
+          <div id="kpiOTSub" class="mt-2.5 text-[11px] text-muted truncate"></div>
+        </div>
+
+        <div class="ui-card p-4 border-t-[3px] border-t-violet-500">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-muted">
+            <span>โยกงานข้ามจุด &amp; Multi-Skill</span>
+            <span id="kpiReallocBadge" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-500/15 text-violet-600">🔄 0 คน</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiMultiPct" class="text-2xl font-bold text-emerald-600">69.8%</span>
+            <span id="kpiMultiCnt" class="text-xs text-muted">Multi-Skill</span>
+          </div>
+          <div class="mt-2.5 text-[11px] text-muted flex justify-between">
+            <span>Pick/QC/Pack Pool</span>
+            <span id="kpiZeroSkill" class="text-rose-500 font-semibold">0 Skill: 8</span>
+          </div>
+        </div>
+
+        <div class="ui-card p-4 border-t-[3px] border-t-indigo-500">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-muted">
+            <span>Span of Control</span>
+            <span class="text-[10px] font-bold text-indigo-500">L3+L2 : L1</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiSpan" class="text-2xl font-bold">1 : 7.6</span>
+          </div>
+          <div id="kpiLevels" class="mt-2.5 text-[11px] text-muted flex justify-between"></div>
+        </div>
+
+        <div class="ui-card p-4 border-t-[3px] border-t-rose-500">
+          <div class="flex items-center justify-between text-[11px] font-semibold text-muted">
+            <span>จุดเสี่ยง &amp; ข้อมูล HR</span>
+            <span id="kpiAlertCnt" class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-500">2 จุดเสี่ยง</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-1.5">
+            <span id="kpiAuditPct" class="text-2xl font-bold">79.1%</span>
+            <span class="text-xs text-muted">ข้อมูลตรง HR</span>
+          </div>
+          <div id="kpiAlertNote" class="mt-2.5 text-[11px] text-rose-500 font-semibold truncate"></div>
+        </div>
+      </section>
+
+      <!-- PART A: COE&S 4 DAILY CONTROL TOWER REPORTS -->
+      <section id="section-daily" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-cyan-500/15 text-cyan-600 text-[11px] font-bold uppercase">PART A • COE&amp;S DAILY CONTROL TOWER</span>
+            <h2 class="text-sm sm:text-base font-bold">รายงานกำลังคนรายวัน-รายกะ (ดึงข้อมูลสดจากหน้า Daily Tracking)</h2>
+          </div>
+          <span id="activeModeNote" class="text-xs font-semibold text-muted"></span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="ui-card p-5 lg:col-span-6">
+            <div class="mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">COE&amp;S #1 • คลิกแท่งเพื่อ Cross-Filter</span>
+              <h3 class="text-sm font-bold">1. จำนวนกำลังคนตามกลุ่มงานหลัก (Plan ฐาน vs. Actual ที่ทำงานวันนี้)</h3>
+            </div>
+            <div class="h-60"><canvas id="chartCoesChannel"></canvas></div>
+          </div>
+
+          <div class="ui-card p-5 lg:col-span-6">
+            <div class="mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">COE&amp;S #2 × BOTTLENECK ALERT</span>
+              <h3 class="text-sm font-bold">2. กำลังคนตามกระบวนการ 8 จุด (Plan ฐาน vs. Actual วันนี้)</h3>
+            </div>
+            <div class="h-60"><canvas id="chartCoesProcess"></canvas></div>
+          </div>
+
+          <div class="ui-card p-5 lg:col-span-5">
+            <div class="mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">COE&amp;S #3</span>
+              <h3 class="text-sm font-bold">3. เปรียบเทียบ Actual vs. Plan แยกตามกะการทำงาน</h3>
+            </div>
+            <div class="h-56"><canvas id="chartCoesShift"></canvas></div>
+          </div>
+
+          <div class="ui-card p-5 lg:col-span-7">
+            <div class="mb-3">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-violet-600">COE&amp;S #4</span>
+              <h3 class="text-sm font-bold">4. แนวโน้มกำลังคนรายสัปดาห์ (จ.–อา.) &amp; ชั่วโมง OT สะสม</h3>
+            </div>
+            <div class="h-56"><canvas id="chartCoesWeekly"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PART B: EXECUTIVE WORKFORCE BI -->
+      <section id="section-exec" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-600 text-[11px] font-bold uppercase">PART B • EXECUTIVE WORKFORCE BI (MASTER_DATA)</span>
+            <h2 class="text-sm sm:text-base font-bold">โครงสร้างกำลังพล, สัดส่วน Vendor Outsource และ Operating Model (D0–D3)</h2>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="ui-card p-5 lg:col-span-5">
+            <div class="mb-3"><h3 class="text-sm font-bold">5. โครงสร้างการจ้างงานตามช่องทาง (PB vs. SUB FT vs. SUB PT)</h3></div>
+            <div class="h-60"><canvas id="chartEmpMix"></canvas></div>
+          </div>
+          <div class="ui-card p-5 lg:col-span-4 flex flex-col">
+            <div class="mb-3"><h3 class="text-sm font-bold">6. สัดส่วนสังกัด &amp; Vendor Outsource</h3></div>
+            <div class="grid grid-cols-12 gap-3 items-center flex-1">
+              <div class="col-span-5 h-44"><canvas id="chartVendor"></canvas></div>
+              <div id="vendorList" class="col-span-7 space-y-1.5 text-xs tabular"></div>
+            </div>
+          </div>
+          <div class="ui-card p-5 lg:col-span-3 flex flex-col justify-between">
+            <div><h3 class="text-sm font-bold mb-2">7. Operating Model (D0–D3)</h3></div>
+            <div class="h-44"><canvas id="chartDomains"></canvas></div>
+            <div class="mt-2 pt-2 border-t text-[10px] text-muted grid grid-cols-2 gap-1" style="border-color:var(--border-subtle);">
+              <span><b>D0:</b> WH Mgmt</span><span><b>D1:</b> CS &amp; Order</span>
+              <span><b>D2:</b> Inbound/Inv</span><span><b>D3:</b> Outbound</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PART C: DRILL-DOWN BOARD & BRIEFING -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="ui-card p-5 lg:col-span-8">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <h3 class="text-sm font-bold">8. กระดานหน้างาน &amp; ตารางเจาะลึกเชิงบริหาร</h3>
+            <div class="no-print flex flex-wrap rounded-lg p-0.5 border text-xs" style="background:var(--bg-subtle); border-color:var(--border-card);">
+              <button onclick="setDrillTab('stations')" id="drill-stations" class="px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold">8 จุดหน้างาน</button>
+              <button onclick="setDrillTab('realloc')" id="drill-realloc" class="px-2.5 py-1 rounded-md text-muted">🔄 โยกงานวันนี้</button>
+              <button onclick="setDrillTab('matrix')" id="drill-matrix" class="px-2.5 py-1 rounded-md text-muted">Executive Matrix</button>
+              <button onclick="setDrillTab('roster')" id="drill-roster" class="px-2.5 py-1 rounded-md text-muted">รายชื่อ (Master)</button>
+            </div>
+          </div>
+
+          <div id="dpanel-stations" class="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular"></div>
+
+          <div id="dpanel-realloc" class="hidden overflow-x-auto max-h-72 overflow-y-auto">
+            <table class="w-full text-xs text-left border-collapse">
+              <thead class="sticky top-0" style="background:var(--bg-subtle);">
+                <tr class="border-y text-muted font-bold" style="border-color:var(--border-card);">
+                  <th class="py-2 px-2">พนักงาน</th><th class="py-2 px-2">สังกัด</th><th class="py-2 px-2">หน้าที่หลัก</th>
+                  <th class="py-2 px-2">โยกไปช่วยวันนี้</th><th class="py-2 px-2 text-center">OT</th><th class="py-2 px-2">เหตุผล</th>
+                </tr>
+              </thead>
+              <tbody id="dashReallocBody" class="divide-y" style="border-color:var(--border-subtle);"></tbody>
+            </table>
+          </div>
+
+          <div id="dpanel-matrix" class="hidden overflow-x-auto">
+            <table class="w-full text-xs text-left border-collapse tabular">
+              <thead>
+                <tr class="border-y text-muted font-bold" style="background:var(--bg-subtle); border-color:var(--border-card);">
+                  <th class="py-2.5 px-3">ช่องทางหลัก / ย่อย</th><th class="py-2.5 px-2 text-right">รวม</th><th class="py-2.5 px-2 text-right">PB</th>
+                  <th class="py-2.5 px-2 text-right">SUB FT</th><th class="py-2.5 px-2 text-right">SUB PT</th><th class="py-2.5 px-2 text-right">% Sub</th>
+                  <th class="py-2.5 px-2 text-center">L3/L2/L1</th><th class="py-2.5 px-2 text-right">Multi-Skill</th>
+                </tr>
+              </thead>
+              <tbody id="matrixBody" class="divide-y" style="border-color:var(--border-subtle);"></tbody>
+            </table>
+          </div>
+
+          <div id="dpanel-roster" class="hidden overflow-x-auto max-h-72 overflow-y-auto">
+            <table class="w-full text-xs text-left border-collapse tabular">
+              <thead class="sticky top-0" style="background:var(--bg-subtle);">
+                <tr class="border-y text-muted font-bold" style="border-color:var(--border-card);">
+                  <th class="py-2 px-2">รหัส</th><th class="py-2 px-2">ชื่อ-นามสกุล</th><th class="py-2 px-2">ช่องทาง</th>
+                  <th class="py-2 px-2">สังกัด / จ้าง</th><th class="py-2 px-2">Level</th><th class="py-2 px-2 text-right">ทักษะ</th><th class="py-2 px-2">สถานะ HR</th>
+                </tr>
+              </thead>
+              <tbody id="rosterBody" class="divide-y" style="border-color:var(--border-subtle);"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="ui-card p-5 lg:col-span-4 bg-gradient-to-br from-[#0B2545] via-[#123462] to-[#0F294E] text-white border-0 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center gap-2 mb-3">
+              <span class="px-2 py-0.5 rounded bg-emerald-400/20 text-emerald-300 text-[10px] font-bold uppercase">LIVE BRIEFING</span>
+              <h3 class="text-sm font-bold">สรุปหน้างานวันนี้ &amp; ประเด็นผู้บริหาร</h3>
+            </div>
+            <div id="insightsFeed" class="space-y-2.5 text-xs leading-relaxed"></div>
+          </div>
+          <div class="no-print mt-4 pt-3 border-t border-white/15 flex items-center justify-between text-[11px]">
+            <button onclick="switchMainPage('tracking')" class="px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold">📝 อัปเดต Daily Tracking</button>
+            <button onclick="switchMainPage('settings')" class="text-cyan-200 hover:text-white underline font-semibold">⚙️ ตั้งค่าชีต</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- PAGE 3: SETTINGS / GOOGLE SHEET CONNECTION CENTER                      -->
+  <!-- ====================================================================== -->
+  <div id="page-settings" class="hidden flex-1 flex flex-col">
+    <main class="max-w-5xl w-full mx-auto px-5 py-6 space-y-5 flex-1">
+
+      <!-- Connection Status Hero Banner -->
+      <section id="connStatusBanner" class="rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-slate-900 via-[#0B2545] to-slate-900 text-white p-6 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2 mb-1.5">
+              <span id="connStatusPill" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-bold uppercase">LOCAL MODE (ยังไม่เชื่อมต่อ Google Sheet)</span>
+              <span id="connLastSync" class="text-xs text-blue-200"></span>
+            </div>
+            <h2 class="text-xl font-bold">⚙️ ตั้งค่าและเชื่อมต่อฐานข้อมูล Google Sheet</h2>
+            <p id="connStatusDesc" class="text-xs text-blue-100/90 mt-1">
+              ใส่ Web App URL ของ Google Apps Script และ Secret Key ด้านล่าง เพื่อดึงรายชื่อพนักงานล่าสุดจาก Google Sheet และบันทึกข้อมูลรายวันกลับขึ้นชีตอัตโนมัติ
+            </p>
+          </div>
+          <button onclick="syncFromGoogleSheet(false)" id="btnBigSync" class="px-5 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-sm shadow-lg transition flex items-center gap-2">
+            <span id="bigSyncIcon">🔄</span>
+            <span>Sync จากชีต</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Config Form + Sync Activity Log -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Form -->
+        <div class="dt-card p-6 lg:col-span-7 space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">1. ข้อมูลการเชื่อมต่อ (Google Apps Script)</h3>
+            <p class="text-xs text-slate-500 mt-0.5">ค่าที่กรอกจะถูกบันทึกไว้ในเบราว์เซอร์เครื่องนี้อัตโนมัติ ไม่ต้องกรอกซ้ำทุกวัน</p>
+          </div>
+
+          <div class="space-y-3.5 text-xs">
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Google Apps Script Web App URL *</label>
+              <input id="cfgScriptUrl" type="url" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs" />
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">Secret Key (รหัสผ่านลับ) *</label>
+              <div class="flex gap-2">
+                <input id="cfgSecretKey" type="password" placeholder="เช่น ATC-DBN-2026-KEY (ต้องตรงกับใน Code.gs)" class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono text-xs" />
+                <button type="button" onclick="toggleSecretVisibility()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 font-semibold text-slate-600">👁 แสดง</button>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="cfgAutoSyncLoad" type="checkbox" checked class="w-4 h-4 accent-blue-600" />
+                <span><b>Sync จาก Google Sheet อัตโนมัติทุกครั้งที่เปิดเว็บแอป</b> (อัปเดตรายชื่อพนักงานใหม่/ลาออกทันที)</span>
+              </label>
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="cfgAutoPushSave" type="checkbox" checked class="w-4 h-4 accent-emerald-600" />
+                <span><b>ส่งข้อมูลขึ้นชีต Daily_Tracking อัตโนมัติเมื่อกด "💾 บันทึก"</b> (ให้เครื่องอื่นเห็นข้อมูลตรงกัน)</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap items-center gap-2.5 text-xs">
+            <button onclick="saveSheetConfig()" class="px-4 py-2.5 rounded-xl bg-[#0B2545] hover:bg-blue-900 text-white font-bold shadow-sm transition">
+              💾 บันทึกการตั้งค่า
+            </button>
+            <button onclick="testSheetConnection()" id="btnTestConn" class="px-4 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 font-bold transition">
+              🔌 ทดสอบการเชื่อมต่อ
+            </button>
+            <button onclick="syncFromGoogleSheet(false)" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-sm transition">
+              🔄 Sync จากชีต
+            </button>
+            <button onclick="resetSheetConfig()" class="ml-auto px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 font-semibold transition">
+              ล้างค่า / กลับโหมดในเครื่อง
+            </button>
+          </div>
+        </div>
+
+        <!-- Sync Log & Current Dataset Info -->
+        <div class="dt-card p-6 lg:col-span-5 flex flex-col justify-between space-y-4">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">2. สถานะฐานข้อมูลปัจจุบัน</h3>
+            <div id="syncStatsBox" class="mt-3 grid grid-cols-2 gap-2.5 text-xs tabular">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-slate-500">แหล่งรายชื่อปัจจุบัน</div>
+                <div id="stDataSource" class="font-bold text-slate-900 mt-1">ในตัวแอป (Built-in)</div>
+              </div>
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-slate-500">จำนวนพนักงาน Active</div>
+                <div id="stActiveCnt" class="font-bold text-emerald-700 text-base mt-0.5">86 / 91 คน</div>
+              </div>
+            </div>
+
+            <div class="mt-4">
+              <div class="text-xs font-bold text-slate-700 mb-2">ประวัติการ Sync ล่าสุด (Sync Log)</div>
+              <div id="syncLogBox" class="p-3 rounded-xl bg-slate-950 text-emerald-300 font-mono text-[11px] h-40 overflow-y-auto space-y-1">
+                <div>[System] โหลดข้อมูลฐานสำเร็จ (Built-in 91 รายการ / 86 Active)</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Built-in Beginner Setup Guide -->
+      <section class="dt-card p-6">
+        <h3 class="text-base font-bold text-slate-900 mb-3">📘 คู่มือเชื่อมต่อ Google Sheet แบบย่อ (สำหรับผู้เริ่มต้น — ทำครั้งเดียว)</h3>
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+          <div class="p-3.5 rounded-xl bg-blue-50/70 border border-blue-200">
+            <div class="font-bold text-blue-900 mb-1">ขั้นที่ 1 • เตรียม Google Sheet</div>
+            <p class="text-slate-600 leading-relaxed">อัปโหลดไฟล์ Excel ขึ้น Google Drive → เปิดด้วย Google Sheets → กด <b>ไฟล์ &gt; บันทึกเป็น Google ชีต</b></p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200">
+            <div class="font-bold text-indigo-900 mb-1">ขั้นที่ 2 • วางโค้ด Apps Script</div>
+            <p class="text-slate-600 leading-relaxed">กด <b>ส่วนขยาย &gt; Apps Script</b> → วางโค้ดจากไฟล์ <code>google-apps-script.gs</code> → ตั้งค่า <code>SECRET_KEY</code></p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+            <div class="font-bold text-emerald-900 mb-1">ขั้นที่ 3 • Deploy เป็น Web App</div>
+            <p class="text-slate-600 leading-relaxed">กด <b>ทำให้ใช้งานได้ &gt; รายการใหม่ &gt; เว็บแอป</b> เลือก Execute as: <b>ฉัน</b>, Who has access: <b>ทุกคน</b> → คัดลอก URL</p>
+          </div>
+          <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div class="font-bold text-amber-900 mb-1">ขั้นที่ 4 • วาง URL &amp; กด Sync</div>
+            <p class="text-slate-600 leading-relaxed">นำ URL + Secret Key มาวางด้านบน → กด <b>บันทึกการตั้งค่า</b> → กด <b>🔄 Sync จากชีต</b> ใช้งานได้ทันที!</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 1: ADD WALK-IN SUB -->
+  <div id="addSubModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeAddSubModal()">
+    <div class="bg-white text-slate-900 rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold">+ เพิ่มพนักงาน SUB รายวัน / คนใหม่หน้างาน</h3>
+        <button onclick="closeAddSubModal()" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">ชื่อ-นามสกุล *</label>
+          <input id="newSubName" type="text" placeholder="เช่น นายสมชาย ใจดี" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">สังกัด / Vendor</label>
+            <select id="newSubVendor" class="w-full px-2.5 py-2 rounded-lg border border-slate-300">
+              <option value="Sub. ฟ้า">Sub. ฟ้า</option><option value="Sub. WAS">Sub. WAS</option>
+              <option value="Sub. LPS">Sub. LPS</option><option value="Sub. ต่างชาติ">Sub. ต่างชาติ</option>
+              <option value="Sub. รายวันเสริม">Sub. รายวันเสริม</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">ช่องทางวันนี้</label>
+            <select id="newSubChannel" class="w-full px-2.5 py-2 rounded-lg border border-slate-300">
+              <option value="Non-BQ">Non-BQ</option><option value="BQ">BQ</option>
+              <option value="Online">Online</option><option value="Over all">Over all</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">กระบวนการที่ลงทำวันนี้</label>
+            <select id="newSubProc" class="w-full px-2.5 py-2 rounded-lg border border-slate-300">
+              <option value="PICK">PICK</option><option value="PACK">PACK</option><option value="QC">QC</option>
+              <option value="Receiving Checker">Receiving Checker</option><option value="Receiving Putaway">Receiving Putaway</option>
+              <option value="Receiving Data Entry">Receiving Data Entry</option><option value="CS / Billing">CS / Billing</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">กะทำงาน</label>
+            <select id="newSubShift" class="w-full px-2.5 py-2 rounded-lg border border-slate-300">
+              <option value="กะ 1">กะ 1 (เช้า)</option><option value="กะ 2">กะ 2 (บ่าย)</option><option value="กะ 3">กะ 3 (ดึก/พิเศษ)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2 text-xs">
+        <button onclick="closeAddSubModal()" class="px-3.5 py-2 rounded-lg border border-slate-300 font-semibold text-slate-600">ยกเลิก</button>
+        <button onclick="confirmAddSub()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold">เพิ่มลงรายชื่อวันนี้</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: SUPERVISOR VERIFY -->
+  <div id="verifyModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4" onclick="if(event.target===this) closeVerifyModal()">
+    <div class="bg-white text-slate-900 rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-base font-bold">✅ ยืนยันความถูกต้องโดยหัวหน้างาน (Step 2)</h3>
+        <button onclick="closeVerifyModal()" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">ผู้ตรวจสอบ (Supervisor / Manager)</label>
+          <select id="supNameSelect" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-medium"></select>
+        </div>
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">บันทึกเพิ่มเติม (Optional)</label>
+          <input id="supNoteInput" type="text" placeholder="เช่น ตรวจสอบจำนวนคนและรายการโยกงานเรียบร้อย" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+      </div>
+      <div class="mt-5 flex justify-end gap-2 text-xs">
+        <button onclick="closeVerifyModal()" class="px-3.5 py-2 rounded-lg border border-slate-300 font-semibold text-slate-600">ยกเลิก</button>
+        <button onclick="confirmSupervisorVerify()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold">✓ ยืนยัน &amp; บันทึก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-2xl border border-slate-700 flex items-center gap-2 toast-enter"></div>
+
+  <footer class="max-w-[1520px] w-full mx-auto px-5 py-3 text-[11px] text-muted flex flex-wrap justify-between gap-2 border-t mt-2" style="border-color:var(--border-card);">
+    <span>ATC Manpower Control Tower — AutoCorp × PB (DBN Distribution Center)</span>
+    <span>รองรับการทำงานทั้งโหมด Offline และเชื่อมต่อ Google Sheet แบบเรียลไทม์</span>
+  </footer>
+
+  <!-- ====================================================================== -->
+  <!-- EMBEDDED REAL BASELINE DATASET (STANDALONE — WORKS EVEN BEFORE SYNC!)  -->
+  <!-- ====================================================================== -->
+  <script>
+// Auto-generated from _Manpower -DBN-PB (4).xlsx (Sheet: Master_Data แก้ข้อมูลตรงตามหน้างาน + Employees + Data แยกทีม)
+// AutoCorp x PB — DBN Distribution Center (91 Total Records: 86 Active, 5 Inactive)
+window.DBN_META = {
+  sourceFile: "_Manpower -DBN-PB (4).xlsx",
+  updatedDate: "26 พ.ย. 2026",
+  siteName: "DBN Distribution Center (AutoCorp x PB)",
+  channels: ["BQ", "Non-BQ", "Online", "Over all"],
+  channelLabels: {
+    "BQ": "BQ (อะไหล่ศูนย์บริการ)",
+    "Non-BQ": "Non-BQ (4W/2W, แบต, น้ำมัน)",
+    "Online": "Online (ช่องทางออนไลน์)",
+    "Over all": "Over all (ส่วนกลาง/Inbound/บริหาร)"
+  },
+  channelColors: {
+    "BQ": "#2563EB",
+    "Non-BQ": "#10B981",
+    "Online": "#F97316",
+    "Over all": "#6366F1"
+  },
+  domains: [
+    { key: "d0", code: "D0", name: "Warehouse Management & Planning", short: "D0: บริหารและวางแผน" },
+    { key: "d1", code: "D1", name: "Customer Service & Order Management", short: "D1: CS & Order" },
+    { key: "d2", code: "D2", name: "Inbound, Inventory & Reverse Logistic", short: "D2: Inbound & Inv." },
+    { key: "d3", code: "D3", name: "Outbound Fulfillment & Dispatch", short: "D3: Outbound & Fulfill" }
+  ],
+  processes: [
+    { key: "p_rcv", name: "Receiving Checker", short: "Receipt", group: "Inbound", riskThreshold: 4 },
+    { key: "p_put", name: "Receiving Putaway", short: "Putaway", group: "Inbound", riskThreshold: 4 },
+    { key: "p_de",  name: "Receiving Data Entry", short: "Data Entry", group: "Inbound", riskThreshold: 4 },
+    { key: "p_flk", name: "Replenishment / Forklift / Claim", short: "Forklift/Replen", group: "Inbound", riskThreshold: 4 },
+    { key: "p_cs",  name: "CS / Billing", short: "CS / Billing", group: "CS", riskThreshold: 5 },
+    { key: "p_pck", name: "PICK", short: "PICK", group: "Outbound", riskThreshold: 15 },
+    { key: "p_qc",  name: "QC", short: "QC", group: "Outbound", riskThreshold: 15 },
+    { key: "p_pak", name: "PACK", short: "PACK", group: "Outbound", riskThreshold: 15 }
+  ]
+};
+
+window.DBN_EMPLOYEES = [{"row":3,"id":"BQ0001","name":"บัณฑิต ญาณนันทะนิธิ","nick":"บอล","level":"L3","pos":"Manager","dept":"แผนก คลังสินค้า","section":"บริหาร","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"ผจก.คลังสินค้า"},{"row":4,"id":"BQ0002","name":"เมตตา ทรัพย์สงวน","nick":"หนิง","level":"L2","pos":"Leader / Sup","dept":"แผนก CS","section":"ส่วนงาน CS","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":1,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"CS BQ"},{"row":5,"id":"BQ0003","name":"ศิริโชค ห่อทรัพย์","nick":"บิว","level":"L1","pos":"Operator","dept":"แผนก CS","section":"ส่วนงาน CS","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"CS BQ"},{"row":6,"id":"BQ0018","name":"เทียมจันทร์ ภู่โปร่ง","nick":"จันทร์","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"แม่บ้าน","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"แม่บ้าน"},{"row":7,"id":"BQ0019","name":"อดิศักดิ์ ภิญโญสุข","nick":"เจ","level":"L2","pos":"Leader / Sup","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":0,"d2":1,"d3":0,"p_rcv":1,"p_put":1,"p_de":1,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Reciept"},{"row":8,"id":"BQ0021","name":"สุรศักดิ์ มูลประดี","nick":"เก๋ง","level":"L2","pos":"Leader / Sup","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":9,"id":"BQ0024","name":"กัญญาวีร์ ภักดีบุญชู","nick":"ออม","level":"L1","pos":"Operator","dept":"แผนก CS","section":"ส่วนงาน CS/Billing","channel":"Online","subChannel":"Online","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":1,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"CS Billing"},{"row":10,"id":"BQ0030","name":"สงัด ขุนทอง","nick":"รอด","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : Batterry","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Battery"},{"row":11,"id":"BQ0031","name":"อรวรรณ ยิ้มแย้ม","nick":"แจ๊ด","level":"L2","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":12,"id":"BQ0048","name":"นฤพล สมสวาสดิ์","nick":"จ๊อย","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : Batterry","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Battery"},{"row":13,"id":"BQ0063","name":"จีรยุทธ ยามี","nick":"ต้น","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Forklift Operator","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":1,"p_de":0,"p_flk":1,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Driver"},{"row":14,"id":"BQ0066","name":"ชุติมา ม่วงศรีสันต์","nick":"เนส","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":15,"id":"BQ0083","name":"นภาพร สิทธิชัย","nick":"บี","level":"L2","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"Non B-quik  ส่วนงาน Pick / Pack /QC","siteTeam":"NBQ Pick / Pack /QC"},{"row":16,"id":"BQ0084","name":"อาทิตยา สิทธิวัฒนาพร","nick":"ไอซ์","level":"L1","pos":"Operator","dept":"แผนก CS","section":"ส่วนงาน CS/Billing","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":1,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"CS Billing"},{"row":17,"id":"BQ0085","name":"พาริ หะสีแม","nick":"พุ","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Forklift Operator","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":1,"p_de":0,"p_flk":1,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Driver"},{"row":18,"id":"BQ0086","name":"วิมล แสงวงค์","nick":"มล","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":19,"id":"BQ0090","name":"บุญมา นามศรี","nick":"มา","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : Batterry","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Part Shop Battery"},{"row":20,"id":"BQ0091","name":"กิตตินันท์ เลี้ยงตระกูล","nick":"แฮ๊ปปี้","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":1,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Reciept"},{"row":21,"id":"BQ0093","name":"ณัฐกุล ชมชาติ","nick":"ณัฐ","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":0,"p_de":1,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Data Entry"},{"row":22,"id":"BQ0095","name":"กิตติกร บุญเรือง","nick":"แปง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":23,"id":"BQ0098","name":"เมธินี ชมชาติ","nick":"ริ้ว","level":"L2","pos":"Leader / Sup","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":24,"id":"BQ0099","name":"จารุกิตติ์ ผลเกลี้ยง","nick":"อาทิตย์","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":25,"id":"BQ0100","name":"รัชภูมิ ภู่หลง","nick":"เพชร","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":1,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Reciept"},{"row":26,"id":"BQ0101","name":"ณัฐธวัช คณานิตย์","nick":"มอส","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":27,"id":"BQ0102","name":"ประจวบ ภิรมย์แก้ว","nick":"พี","level":"L3","pos":"Manager","dept":"แผนก คลังสินค้า","section":"บริหาร","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"ผช.ผจก.คลังสินค้า"},{"row":28,"id":"BQ0103","name":"ปวีณา จันทรัตน์","nick":"ลูกปลา","level":"L1","pos":"Operator","dept":"แผนก CS","section":"ส่วนงาน CS Online","channel":"Online","subChannel":"Online","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":1,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"CS Online"},{"row":29,"id":"BQ0104","name":"นำโชค ตาบ้านดู่","nick":"น้องต้น","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน CS/Billing","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Billing"},{"row":30,"id":"BQ0105","name":"ณัฐวุฒิ พึ่งประยูร","nick":"ดรีม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":31,"id":"BQ0106","name":"อภิชาติ บุญท้วม","nick":"ซีเกมส์","level":"L2","pos":"Leader / Sup","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":32,"id":"BQ0108","name":"สุภาภรณ์ อ่อนดี","nick":"ส้มโอ","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":33,"id":"BQ0109","name":"พีรพร ประสงสุข","nick":"ฟาง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":34,"id":"BQ0110","name":"นันทพงศ์ ตุรัง","nick":"เบส","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : Oil","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ น้ำมัน"},{"row":35,"id":"BQ0111","name":"ภูมินทร์ วิโรจน์รัตน์","nick":"บอย","level":"L2","pos":"Leader / Sup","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":1,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":36,"id":"8000004","name":"จิรารัตน์ อ่อนคำลุน","nick":"จุ๋ม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Online","subChannel":"Online","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"ONLINE Pick / Pack / QC"},{"row":37,"id":"8000005","name":"จุฬาลักษณ์ อ่อนคำลุน","nick":"จ๋อม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Online","subChannel":"Online","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"ONLINE Pick / Pack / QC"},{"row":38,"id":"8000011","name":"ปิยะพงษ์ สุดตา","nick":"ตั้ม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":39,"id":"8000012","name":"สุวิชญา จันทร์แดง","nick":"แป้ง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":0,"p_de":1,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Data Entry"},{"row":40,"id":"8000017","name":"พิชิตพล เลี่ยมกระโทก","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Inactive","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"หน้างานจริงไม่มีชื่อพนักงาน","siteTeam":""},{"row":41,"id":"8000021","name":"สถิตคุณ ชัยณรงค์","nick":"แบงค์","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Online","subChannel":"Online","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"ONLINE Pick / Pack / QC"},{"row":42,"id":"8000024","name":"ณัฐพงษ์ ใจพราม","nick":"นัท","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":43,"id":"8000025","name":"อนุพงษ์ ทองเป้อ","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. WAS","empType":"SUB Full time","status":"Inactive","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"หน้างานจริงไม่มีชื่อพนักงาน","siteTeam":""},{"row":44,"id":"8100002","name":"ปราณี กล่อมสมร","nick":"ผึ้ง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. LPS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":45,"id":"8100003","name":"พรวินัย ศรีอ่อน","nick":"คิว","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"Sub","vendor":"Sub. LPS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":1,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Reciept"},{"row":46,"id":"8100016","name":"อภินันท์ ศรีเพ็ชร","nick":"อาร์ท","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. LPS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":47,"id":"8100017","name":"นลินรัตน์ หลิมรัตน์","nick":"เม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. LPS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":48,"id":"8100018","name":"พงศกร รัตนวงค์","nick":"แหลม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : Oil","aff":"Sub","vendor":"Sub. LPS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ น้ำมัน"},{"row":49,"id":"8100020","name":"เดชมงคล เทพวงศ์","nick":"หนุ่ม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"Sub","vendor":"Sub. LPS","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":1,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"Reciept"},{"row":50,"id":"8200001","name":"MIN MIN KHANT","nick":"มิน มิน คัง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":51,"id":"8200002","name":"KYI THAN","nick":"จี ตาน","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":52,"id":"8200004","name":"PAING ZIN KYAW","nick":"ไป ซิน จอ","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":53,"id":"8200007","name":"PYAE PHYO AUNG","nick":"ไป พิว อ่อง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":54,"id":"8200008","name":"THIN THIN YEE","nick":"ติน ติน ยี","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":55,"id":"8200009","name":"MARIA","nick":"มาเรีย","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":56,"id":"8200010","name":"AUNG PHYO KHANG","nick":"ออง พิว คาย","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":57,"id":"8200011","name":"THIN ZAR OO","nick":"ติน ซา อู","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":58,"id":"8200012","name":"AYE CHAN NYEIN","nick":"เอ ซัน ไน","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":59,"id":"8200013","name":"ZONE YAMIN THU","nick":"โซน ยามิน ตู","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":60,"id":"8200014","name":"NWET YEE LIN","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Full time","status":"Inactive","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"หน้างานจริงไม่มีชื่อพนักงาน","siteTeam":""},{"row":61,"id":"8200015","name":"AYE THINZAR PHYO","nick":"อาย ธินซาร์ ฟีโอ","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Online","subChannel":"Online","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"ONLINE Pick / Pack / QC"},{"row":62,"id":"8200016","name":"HTET MAR KHAING","nick":"เท็ต มา คิง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Online","subChannel":"Online","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"ONLINE Pick / Pack / QC"},{"row":63,"id":"","name":"จีรนันท์ เหล็กบุญเพชร","nick":"","level":"L1","pos":"Operator","dept":"แผนก CS","section":"ส่วนงาน CS/Billing","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"SUB Part time","status":"Inactive","d0":0,"d1":1,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"หน้างานจริงไม่มีชื่อพนักงาน","siteTeam":""},{"row":64,"id":"BQ0112","name":"พัชราภรณ์ บรรลุ","nick":"มะปราง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"PB","vendor":"PB","empType":"Full time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":0,"p_de":1,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":65,"id":"","name":"นัฐพงษ์ ตีกา","nick":"นัด","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"Non B-quik  ส่วนงาน Pick / Pack /QC","siteTeam":"NBQ Pick / Pack /QC"},{"row":66,"id":"","name":"วันวิสา เอี่ยมสะอาด","nick":"ไอซ์์","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"Non B-quik  ส่วนงาน Pick / Pack /QC","siteTeam":"NBQ Pick / Pack /QC"},{"row":67,"id":"","name":"ชนัญชิดา เขียวใหญ่","nick":"มาย","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"BQ Pick / Pack /QC"},{"row":68,"id":"","name":"อทิตยา คชาไพร","nick":"บิว","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน CS/Billing","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":1,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":1,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"Non B-quik ส่วนงาน CS/Billing","siteTeam":"NBQ Billing"},{"row":69,"id":"","name":"ณัฐวุฒิ ตรีสาร","nick":"กาย","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":1,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"ส่วนงาน  Reciept","siteTeam":"Reciept"},{"row":70,"id":"","name":"ศราวุฒิ ดวงจิตร","nick":"เจมส์","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":"NBQ Pick / Pack /QC"},{"row":71,"id":"","name":"กันตนา ศรีจันทร์","nick":"ใหม่","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":72,"id":"","name":"วรเทพ พิมพ์บุญ","nick":"เฟิร์ส","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":1,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"ส่วนงาน  Reciept  Putaway","siteTeam":"Putaway"},{"row":73,"id":"","name":"รัชนีกร ประเสริฐพัตร","nick":"ไก่","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":74,"id":"","name":"สมชาย สมกระโจม","nick":"อ๊อด","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":75,"id":"","name":"กนกกร สืบทรัพย์","nick":"โบว์","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Over all","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":1,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"ส่วนงาน  Reciept  Putaway","siteTeam":"Putaway"},{"row":76,"id":"","name":"นัฐนันท์ ปัญญาละ","nick":"ริว","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":77,"id":"","name":"สุขใจ ทุมขุมทด","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":78,"id":"","name":"วิชัย ระวังดี","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":79,"id":"","name":"ธวัชชัย หลำศิริ","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Inactive","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ไม่ถูกต้อง / ไม่ตรงกัน","auditDetail":"หน้างานจริงไม่มีชื่อพนักงาน","siteTeam":""},{"row":80,"id":"","name":"สายใจ วิเศษ","nick":"น้ำ","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":81,"id":"","name":"อนุวัฒน์ สะใบ","nick":"วัฒน์","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":82,"id":"","name":"ณัฐวดี วีสันเทียะ","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ถูกต้อง / ตรงกัน","auditDetail":"","siteTeam":""},{"row":83,"id":"","name":"กานต์รวี โชตะวัน","nick":"ตุ๊ก","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ในข้อมูล HR ไม่มีรายชื่อ","auditDetail":"หน้างานจริงมีรายชื่อพนักงาน","siteTeam":""},{"row":84,"id":"","name":"หนุงหนิง สันติพิศุทธ","nick":"หนิง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Reciept","channel":"Over all","subChannel":"Non-BQ","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":1,"d3":0,"p_rcv":0,"p_put":1,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ในข้อมูล HR ไม่มีรายชื่อ","auditDetail":"หน้างานจริงมีรายชื่อพนักงาน","siteTeam":""},{"row":85,"id":"","name":"ธีระพัฒน์ แสวงสาย","nick":"ฟลุ๊ก","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ในข้อมูล HR ไม่มีรายชื่อ","auditDetail":"หน้างานจริงมีรายชื่อพนักงาน","siteTeam":""},{"row":86,"id":"","name":"ธีรเดช ใจงาม","nick":"อาร์ม","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ฟ้า","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ในข้อมูล HR ไม่มีรายชื่อ","auditDetail":"หน้างานจริงมีรายชื่อพนักงาน","siteTeam":""},{"row":87,"id":"","name":"ณัฐพงศ์ คงเอียง","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ยังไม่ตรวจสอบ","auditDetail":"","siteTeam":""},{"row":88,"id":"","name":"กรรณิการ์ บรรดิษตา","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":1,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":1,"p_qc":1,"p_pak":1,"audit":"ยังไม่ตรวจสอบ","auditDetail":"","siteTeam":""},{"row":89,"id":"","name":"พลอย ภู่ทัศน์","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ยังไม่ตรวจสอบ","auditDetail":"","siteTeam":""},{"row":90,"id":"","name":"รติพงษ์ จุ้ยนิยม","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ยังไม่ตรวจสอบ","auditDetail":"","siteTeam":""},{"row":91,"id":"","name":"ชัยพร บุญเรือง","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ยังไม่ตรวจสอบ","auditDetail":"","siteTeam":""},{"row":92,"id":"","name":"ไตรวิช เปล่งศรีงาม","nick":"","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"Non-BQ","subChannel":"Non BQ : 4W , 2W","aff":"Sub","vendor":"Sub. ไม่ระบุสังกัด","empType":"SUB Part time","status":"Active","d0":0,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ยังไม่ตรวจสอบ","auditDetail":"","siteTeam":""},{"row":93,"id":"8200016","name":"SAN NAING WIN","nick":"เท็ต มา คิง","level":"L1","pos":"Operator","dept":"แผนก คลังสินค้า","section":"ส่วนงาน Pick / Pack /QC","channel":"BQ","subChannel":"BQ","aff":"Sub","vendor":"Sub. ต่างชาติ","empType":"SUB Full time","status":"Active","d0":0,"d1":0,"d2":0,"d3":0,"p_rcv":0,"p_put":0,"p_de":0,"p_flk":0,"p_cs":0,"p_pck":0,"p_qc":0,"p_pak":0,"audit":"ยังไม่ตรวจสอบ","auditDetail":"","siteTeam":""}];
+
+window.DBN_UTILS = {
+  skillCount(emp) {
+    return emp.p_rcv + emp.p_put + emp.p_de + emp.p_flk + emp.p_cs + emp.p_pck + emp.p_qc + emp.p_pak;
+  },
+  domainCount(emp) {
+    return emp.d0 + emp.d1 + emp.d2 + emp.d3;
+  },
+  exportCSV(rows, filename) {
+    if (!rows || !rows.length) return;
+    const keys = Object.keys(rows[0]);
+    const csv = "\uFEFF" + [
+      keys.join(","),
+      ...rows.map(r => keys.map(k => '"' + String(r[k] ?? "").replace(/"/g, '""') + '"').join(","))
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+  }
+};
+  </script>
+
+  <!-- ====================================================================== -->
+  <!-- APPLICATION LOGIC + GOOGLE SHEET SYNC ENGINE                           -->
+  <!-- ====================================================================== -->
+  <script>
+    const STORAGE_KEY_DAILY  = 'ATC_DAILY_TRACKING_V1';
+    const STORAGE_KEY_CONFIG = 'ATC_GSHEET_CONFIG_V1';
+    const STORAGE_KEY_MASTER = 'ATC_MASTER_CACHE_V1';
+
+    const ALL_PROCESSES = [
+      'Receiving Checker', 'Receiving Putaway', 'Receiving Data Entry',
+      'Forklift / Replenish', 'CS / Billing', 'PICK', 'QC', 'PACK', 'บริหาร / สนับสนุน'
+    ];
+    const CHANNELS = ['BQ', 'Non-BQ', 'Online', 'Over all'];
+    const baseStations = [
+      { id: 'rcv', key: 'p_rcv', procName: 'Receiving Checker',    name: 'Receiving Checker', short: 'Receipt',    group: 'Inbound'  },
+      { id: 'put', key: 'p_put', procName: 'Receiving Putaway',    name: 'Receiving Putaway', short: 'Putaway',    group: 'Inbound'  },
+      { id: 'de',  key: 'p_de',  procName: 'Receiving Data Entry', name: 'Data Entry',        short: 'Data Entry', group: 'Inbound'  },
+      { id: 'flk', key: 'p_flk', procName: 'Forklift / Replenish', name: 'Forklift/Replen.',  short: 'Forklift',   group: 'Inbound'  },
+      { id: 'cs',  key: 'p_cs',  procName: 'CS / Billing',         name: 'CS / Billing',      short: 'CS/Billing', group: 'CS'       },
+      { id: 'pck', key: 'p_pck', procName: 'PICK',                 name: 'PICK (หยิบสินค้า)',  short: 'PICK',       group: 'Outbound' },
+      { id: 'qc',  key: 'p_qc',  procName: 'QC',                   name: 'QC (ตรวจสอบ)',       short: 'QC',         group: 'Outbound' },
+      { id: 'pak', key: 'p_pak', procName: 'PACK',                 name: 'PACK & Dispatch',   short: 'PACK',       group: 'Outbound' }
+    ];
+
+    // Live Master Employees (starts with built-in Excel data, overwritten dynamically when synced from Google Sheet!)
+    const BUILTIN_EMPLOYEES = JSON.parse(JSON.stringify(window.DBN_EMPLOYEES || []));
+    let masterEmployees = JSON.parse(JSON.stringify(BUILTIN_EMPLOYEES));
+    let masterSourceInfo = { type: 'builtin', name: 'ฐานข้อมูลในแอป (Built-in)', syncedAt: '' };
+
+    // App State
+    let activeMainPage = 'tracking'; // Default: Daily Tracking
+    let dashSubView = 'unified';
+    let dashDrillTab = 'stations';
+    let selectedChannel = 'ALL';
+    let charts = {};
+
+    let draftRecords = [];
+    let publishedEntry = null;
+    let verifiedInfo = null;
+    let isDirty = false;
+    let selectedKeys = new Set();
+
+    // Google Sheet Config State
+    let gsConfig = {
+      url: '',
+      key: '',
+      autoSyncLoad: true,
+      autoPushSave: true
+    };
+
+    // =========================================================================
+    // GOOGLE SHEET CONFIG & SYNC ENGINE
+    // =========================================================================
+    function addSyncLog(msg) {
+      const box = document.getElementById('syncLogBox');
+      if (!box) return;
+      const t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const line = document.createElement('div');
+      line.textContent = `[${t}] ${msg}`;
+      box.prepend(line);
+    }
+
+    function loadSavedConfigAndCache() {
+      try {
+        const savedCfg = JSON.parse(localStorage.getItem(STORAGE_KEY_CONFIG) || 'null');
+        if (savedCfg) gsConfig = { ...gsConfig, ...savedCfg };
+      } catch (e) {}
+
+      try {
+        const cachedMaster = JSON.parse(localStorage.getItem(STORAGE_KEY_MASTER) || 'null');
+        if (cachedMaster && Array.isArray(cachedMaster.employees) && cachedMaster.employees.length) {
+          masterEmployees = cachedMaster.employees;
+          masterSourceInfo = cachedMaster.info || { type: 'gsheet', name: 'Google Sheet (Cached)', syncedAt: '' };
+        }
+      } catch (e) {}
+
+      document.getElementById('cfgScriptUrl').value = gsConfig.url || '';
+      document.getElementById('cfgSecretKey').value = gsConfig.key || '';
+      document.getElementById('cfgAutoSyncLoad').checked = !!gsConfig.autoSyncLoad;
+      document.getElementById('cfgAutoPushSave').checked = !!gsConfig.autoPushSave;
+      refreshConnectionBadges();
+    }
+
+    function saveSheetConfig() {
+      gsConfig = {
+        url: document.getElementById('cfgScriptUrl').value.trim(),
+        key: document.getElementById('cfgSecretKey').value.trim(),
+        autoSyncLoad: document.getElementById('cfgAutoSyncLoad').checked,
+        autoPushSave: document.getElementById('cfgAutoPushSave').checked
+      };
+      try { localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(gsConfig)); } catch (e) {}
+      refreshConnectionBadges();
+      addSyncLog('บันทึกการตั้งค่า Google Sheet URL & Secret Key เรียบร้อย');
+      showToast('💾 บันทึกการตั้งค่าเรียบร้อยแล้ว กด "🔌 ทดสอบการเชื่อมต่อ" หรือ "🔄 Sync จากชีต" ได้เลย');
+    }
+
+    function resetSheetConfig() {
+      if (!confirm('ต้องการล้างการเชื่อมต่อ Google Sheet และกลับไปใช้ข้อมูลในตัวแอปหรือไม่?')) return;
+      gsConfig = { url: '', key: '', autoSyncLoad: true, autoPushSave: true };
+      masterEmployees = JSON.parse(JSON.stringify(BUILTIN_EMPLOYEES));
+      masterSourceInfo = { type: 'builtin', name: 'ฐานข้อมูลในแอป (Built-in)', syncedAt: '' };
+      try {
+        localStorage.removeItem(STORAGE_KEY_CONFIG);
+        localStorage.removeItem(STORAGE_KEY_MASTER);
+      } catch (e) {}
+      document.getElementById('cfgScriptUrl').value = '';
+      document.getElementById('cfgSecretKey').value = '';
+      populateSupervisorSelect();
+      refreshConnectionBadges();
+      onDateChange();
+      addSyncLog('รีเซ็ตกลับไปใช้ฐานข้อมูลในตัวแอป (Built-in 91 คน)');
+      showToast('↺ รีเซ็ตการตั้งค่าเรียบร้อย');
+    }
+
+    function toggleSecretVisibility() {
+      const inp = document.getElementById('cfgSecretKey');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function refreshConnectionBadges() {
+      const connected = !!(gsConfig.url && gsConfig.key);
+      const activeCnt = masterEmployees.filter(e => e.status === 'Active').length;
+
+      const hdr = document.getElementById('hdrSheetStatus');
+      const dot = document.getElementById('navSheetDot');
+      const banner = document.getElementById('connStatusBanner');
+      const pill = document.getElementById('connStatusPill');
+      const desc = document.getElementById('connStatusDesc');
+
+      if (connected && masterSourceInfo.type === 'gsheet') {
+        hdr.textContent = `● เชื่อมต่อ Google Sheet แล้ว (${activeCnt} Active${masterSourceInfo.syncedAt ? ' • Sync ' + masterSourceInfo.syncedAt : ''})`;
+        hdr.className = 'inline-flex items-center gap-1.5 text-[11px] text-emerald-300 font-semibold cursor-pointer hover:underline';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        banner.className = 'rounded-2xl border-2 border-emerald-400 bg-gradient-to-r from-emerald-950 via-[#0B2545] to-teal-950 text-white p-6 shadow-lg';
+        pill.textContent = '🟢 CONNECTED • GOOGLE SHEET LIVE';
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-bold uppercase';
+        desc.textContent = `เชื่อมต่อกับชีต "${masterSourceInfo.name}" เรียบร้อยแล้ว — กด "🔄 Sync จากชีต" เพื่อดึงรายชื่อพนักงานล่าสุดได้ตลอดเวลา`;
+      } else if (connected) {
+        hdr.textContent = '● ตั้งค่า URL แล้ว (กด Sync จากชีตเพื่อดึงข้อมูล)';
+        hdr.className = 'inline-flex items-center gap-1.5 text-[11px] text-cyan-300 font-semibold cursor-pointer hover:underline';
+        dot.className = 'w-2 h-2 rounded-full bg-cyan-400';
+        banner.className = 'rounded-2xl border-2 border-cyan-400 bg-gradient-to-r from-slate-900 via-[#0B2545] to-slate-900 text-white p-6 shadow-lg';
+        pill.textContent = '🔵 CONFIGURED • รอกด SYNC';
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-cyan-400 text-slate-950 text-[11px] font-bold uppercase';
+        desc.textContent = 'บันทึก URL และ Secret Key แล้ว กดปุ่ม "🔄 Sync จากชีต" ทางขวาเพื่อดึงข้อมูลล่าสุดจาก Google Sheet';
+      } else {
+        hdr.textContent = '● โหมดข้อมูลในเครื่อง (คลิกตั้งค่าเพื่อเชื่อม Google Sheet)';
+        hdr.className = 'inline-flex items-center gap-1.5 text-[11px] text-amber-300 font-semibold cursor-pointer hover:underline';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        banner.className = 'rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-slate-900 via-[#0B2545] to-slate-900 text-white p-6 shadow-lg';
+        pill.textContent = 'LOCAL MODE (ยังไม่เชื่อมต่อ Google Sheet)';
+        pill.className = 'px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[11px] font-bold uppercase';
+        desc.textContent = 'ใส่ Web App URL ของ Google Apps Script และ Secret Key ด้านล่าง เพื่อดึงข้อมูลพนักงานล่าสุดจาก Google Sheet';
+      }
+
+      document.getElementById('connLastSync').textContent = masterSourceInfo.syncedAt ? `Sync ล่าสุด: ${masterSourceInfo.syncedAt}` : '';
+      document.getElementById('stDataSource').textContent = masterSourceInfo.name;
+      document.getElementById('stActiveCnt').textContent = `${activeCnt} / ${masterEmployees.length} คน`;
+      document.getElementById('masterSourceHint').textContent = `แหล่งรายชื่อ: ${masterSourceInfo.name} (${activeCnt} Active${masterSourceInfo.syncedAt ? ' • Sync ' + masterSourceInfo.syncedAt : ''})`;
+    }
+
+    async function testSheetConnection() {
+      saveSheetConfig();
+      if (!gsConfig.url || !gsConfig.key) {
+        showToast('⚠ กรุณากรอก Google Apps Script URL และ Secret Key ให้ครบก่อน');
+        return;
+      }
+      const btn = document.getElementById('btnTestConn');
+      btn.disabled = true; btn.textContent = 'กำลังทดสอบ...';
+      addSyncLog('กำลังทดสอบการเชื่อมต่อ (ping)...');
+      try {
+        const reqUrl = `${gsConfig.url}?action=ping&key=${encodeURIComponent(gsConfig.key)}`;
+        const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (json.ok) {
+          addSyncLog(`✓ เชื่อมต่อสำเร็จ! ไฟล์: "${json.spreadsheetName}" | ชีต: "${json.masterSheetName}" | Active: ${json.activeEmployees}/${json.totalEmployees} คน`);
+          showToast(`✅ เชื่อมต่อสำเร็จ! พบพนักงาน ${json.activeEmployees} Active ในชีต "${json.masterSheetName}"`);
+        } else {
+          addSyncLog(`✕ เชื่อมต่อไม่ผ่าน: ${json.error || 'Unknown error'}`);
+          showToast(`❌ ${json.error || 'เชื่อมต่อไม่สำเร็จ'}`);
+        }
+      } catch (err) {
+        addSyncLog(`✕ Error: ${err.message} (ตรวจสอบว่าตั้งค่า Deploy เป็น "ทุกคน / Anyone" แล้ว)`);
+        showToast('❌ เชื่อมต่อไม่ได้ กรุณาเช็ก URL และสิทธิ์การ Deploy เป็น Anyone');
+      } finally {
+        btn.disabled = false; btn.textContent = '🔌 ทดสอบการเชื่อมต่อ';
+      }
+    }
+
+    async function syncFromGoogleSheet(silent) {
+      // If user is on settings page, grab latest typed inputs
+      if (activeMainPage === 'settings') {
+        const typedUrl = document.getElementById('cfgScriptUrl').value.trim();
+        const typedKey = document.getElementById('cfgSecretKey').value.trim();
+        if (typedUrl) gsConfig.url = typedUrl;
+        if (typedKey) gsConfig.key = typedKey;
+        try { localStorage.setItem(STORAGE_KEY_CONFIG, JSON.stringify(gsConfig)); } catch (e) {}
+      }
+
+      if (!gsConfig.url || !gsConfig.key) {
+        if (!silent) {
+          showToast('⚙ กรุณาใส่ Google Apps Script URL และ Secret Key ในหน้าตั้งค่าก่อน');
+          switchMainPage('settings');
+        }
+        return;
+      }
+
+      setSyncSpinning(true);
+      const dateKey = document.getElementById('appDate').value || todayISO();
+      addSyncLog(`กำลัง Sync ข้อมูลพนักงานและ Daily Tracking (${dateKey}) จาก Google Sheet...`);
+
+      try {
+        const reqUrl = `${gsConfig.url}?action=sync&key=${encodeURIComponent(gsConfig.key)}&date=${encodeURIComponent(dateKey)}`;
+        const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Sync ล้มเหลว');
+
+        if (Array.isArray(json.employees) && json.employees.length > 0) {
+          masterEmployees = json.employees;
+          const nowStr = json.syncedAt || new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+          masterSourceInfo = {
+            type: 'gsheet',
+            name: `${json.spreadsheetName || 'Google Sheet'} (${json.masterSheetName || 'Master_Data'})`,
+            syncedAt: nowStr
+          };
+          try {
+            localStorage.setItem(STORAGE_KEY_MASTER, JSON.stringify({ employees: masterEmployees, info: masterSourceInfo }));
+          } catch (e) {}
+        }
+
+        populateSupervisorSelect();
+
+        // Merge: ถ้าใน Google Sheet มีข้อมูล Daily Tracking ของวันที่เลือกอยู่แล้ว ให้โหลดมาใช้เลย
+        // ถ้ายังไม่มี ให้สร้างรายชื่อ Daily Tracking ใหม่จาก Master_Data ล่าสุดที่เพิ่ง Sync มา (รักษาค่าที่ HR อาจแก้ค้างไว้ตาม key)
+        if (Array.isArray(json.dailyRecords) && json.dailyRecords.length > 0) {
+          draftRecords = mergeNewMasterIntoDaily(json.dailyRecords, masterEmployees);
+          verifiedInfo = json.dailyVerified || null;
+          publishedEntry = {
+            date: dateKey,
+            savedAt: (json.dailySavedAt || masterSourceInfo.syncedAt) + ' (จากชีต)',
+            verified: verifiedInfo,
+            records: JSON.parse(JSON.stringify(draftRecords))
+          };
+          saveLocalDailyCache(dateKey, publishedEntry);
+          setDirty(false);
+          addSyncLog(`✓ Sync สำเร็จ! อัปเดตพนักงาน ${masterEmployees.length} คน และดึงข้อมูล Daily วันที่ ${dateKey} จากชีตแล้ว`);
+        } else {
+          // ไม่มีข้อมูลวันนั้นในชีต -> อัปเดตรายชื่อ Daily Tracking จาก Master ล่าสุด (ผสานกับค่าเดิมในหน้าจอถ้ามี)
+          const freshBase = buildDefaultRecords(false);
+          const prevMap = {};
+          draftRecords.forEach(r => { prevMap[r.key] = r; prevMap[r.name] = r; });
+          draftRecords = freshBase.map(nr => {
+            const old = prevMap[nr.key] || prevMap[nr.name];
+            if (!old) return nr;
+            return {
+              ...nr,
+              attendance: old.attendance,
+              lateMin: old.lateMin,
+              shift: old.shift,
+              todayChannel: old.todayChannel === old.homeChannel ? nr.homeChannel : old.todayChannel,
+              todayProcess: old.todayProcess === old.homeProcess ? nr.homeProcess : old.todayProcess,
+              workHrs: old.workHrs,
+              otHrs: old.otHrs,
+              note: old.note
+            };
+          });
+          publishedEntry = {
+            date: dateKey,
+            savedAt: masterSourceInfo.syncedAt + ' (Sync Master)',
+            verified: verifiedInfo,
+            records: JSON.parse(JSON.stringify(draftRecords))
+          };
+          addSyncLog(`✓ Sync สำเร็จ! อัปเดตรายชื่อพนักงานล่าสุด ${masterEmployees.filter(e => e.status === 'Active').length} Active จาก Google Sheet เข้าสู่ Daily Tracking แล้ว`);
+        }
+
+        refreshConnectionBadges();
+        updateWorkflowBadge();
+        renderTrackingAll();
+        renderDashboard();
+        if (!silent) {
+          showToast(`🔄 Sync จาก Google Sheet สำเร็จ! (${masterEmployees.filter(e => e.status === 'Active').length} Active)`);
+        }
+      } catch (err) {
+        addSyncLog(`✕ Sync ไม่สำเร็จ: ${err.message}`);
+        if (!silent) showToast(`❌ Sync ไม่สำเร็จ: ${err.message}`);
+      } finally {
+        setSyncSpinning(false);
+      }
+    }
+
+    function mergeNewMasterIntoDaily(sheetDaily, masterList) {
+      // เพิ่มพนักงาน Active ใหม่ที่เพิ่งเข้าใน Master_Data แต่ยังไม่มีใน Daily ของวันนั้น
+      const activeMaster = masterList.filter(e => e.status === 'Active');
+      const existingSet = new Set(sheetDaily.map(r => r.key).concat(sheetDaily.map(r => r.name)));
+      const outIdxRef = { i: 0 };
+      const merged = [...sheetDaily];
+      activeMaster.forEach(e => {
+        const key = e.id ? `ID_${e.id}` : `ROW_${e.row}`;
+        if (!existingSet.has(key) && !existingSet.has(e.name)) {
+          const homeProc = inferHomeProcess(e, outIdxRef);
+          merged.push({
+            key, id: e.id || '', name: e.name, nick: e.nick || '', level: e.level, pos: e.pos,
+            dept: e.dept, aff: e.aff, vendor: e.vendor, empType: e.empType,
+            homeChannel: e.channel, homeProcess: homeProc, isWalkIn: false,
+            attendance: 'Present', lateMin: 0, shift: 'กะ 1',
+            todayChannel: e.channel, todayProcess: homeProc, workHrs: 8, otHrs: 0, note: ''
+          });
+        }
+      });
+      return merged;
+    }
+
+    async function pushDailyToGoogleSheet(entry) {
+      if (!gsConfig.url || !gsConfig.key || !gsConfig.autoPushSave) return false;
+      addSyncLog(`กำลังส่งข้อมูล Daily Tracking (${entry.date}) จำนวน ${entry.records.length} รายการ ขึ้น Google Sheet...`);
+      try {
+        const res = await fetch(gsConfig.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // ป้องกัน CORS Preflight กับ Google Apps Script
+          body: JSON.stringify({
+            key: gsConfig.key,
+            action: 'saveDaily',
+            date: entry.date,
+            savedAt: entry.savedAt,
+            verified: entry.verified,
+            records: entry.records
+          }),
+          redirect: 'follow'
+        });
+        const json = await res.json();
+        if (json.ok) {
+          addSyncLog(`☁ บันทึกลงชีต Daily_Tracking สำเร็จ (${json.savedCount} รายการ เวลา ${json.savedAt})`);
+          return true;
+        } else {
+          addSyncLog(`⚠ บันทึกในเครื่องแล้ว แต่ส่งขึ้น Google Sheet ไม่ผ่าน: ${json.error}`);
+          return false;
+        }
+      } catch (err) {
+        addSyncLog(`⚠ บันทึกในเครื่องแล้ว แต่เชื่อมต่อ Google Sheet ไม่ได้: ${err.message}`);
+        return false;
+      }
+    }
+
+    function setSyncSpinning(flag) {
+      const i1 = document.getElementById('quickSyncIcon');
+      const i2 = document.getElementById('bigSyncIcon');
+      if (i1) i1.classList.toggle('spin', flag);
+      if (i2) i2.classList.toggle('spin', flag);
+    }
+
+    // =========================================================================
+    // MASTER DATA -> DAILY TRACKING RECORD BUILDER
+    // =========================================================================
+    function inferHomeProcess(emp, outIdxRef) {
+      if (emp.pos === 'Manager' || (emp.section && emp.section.includes('บริหาร'))) return 'บริหาร / สนับสนุน';
+      if (emp.section && emp.section.includes('แม่บ้าน')) return 'บริหาร / สนับสนุน';
+      if (emp.p_flk === 1) return 'Forklift / Replenish';
+      if (emp.siteTeam && emp.siteTeam.includes('Data Entry')) return 'Receiving Data Entry';
+      if (emp.p_de === 1 && emp.p_rcv === 0 && emp.p_put === 0) return 'Receiving Data Entry';
+      if (emp.siteTeam && emp.siteTeam.includes('Putaway')) return 'Receiving Putaway';
+      if (emp.p_put === 1 && emp.p_rcv === 0) return 'Receiving Putaway';
+      if (emp.p_rcv === 1) return 'Receiving Checker';
+      if (emp.p_cs === 1 || emp.dept === 'แผนก CS') return 'CS / Billing';
+      const pattern = ['PICK', 'PACK', 'PICK', 'QC', 'PACK', 'PICK', 'QC', 'PACK', 'PICK', 'PACK'];
+      const proc = pattern[outIdxRef.i % pattern.length];
+      outIdxRef.i++;
+      return proc;
+    }
+
+    function buildDefaultRecords(withRealisticSample) {
+      const active = masterEmployees.filter(e => e.status === 'Active');
+      const outIdxRef = { i: 0 };
+      const recs = active.map(e => {
+        const homeProc = inferHomeProcess(e, outIdxRef);
+        return {
+          key: e.id ? `ID_${e.id}` : `ROW_${e.row}`,
+          id: e.id || '', name: e.name, nick: e.nick || '', level: e.level, pos: e.pos,
+          dept: e.dept, aff: e.aff, vendor: e.vendor, empType: e.empType,
+          homeChannel: e.channel, homeProcess: homeProc, isWalkIn: false,
+          attendance: 'Present', lateMin: 0, shift: 'กะ 1',
+          todayChannel: e.channel, todayProcess: homeProc, workHrs: 8, otHrs: 0, note: ''
+        };
+      });
+      if (withRealisticSample) applyRealisticDemoMutations(recs);
+      return recs;
+    }
+
+    function applyRealisticDemoMutations(recs) {
+      const byProc = p => recs.filter(r => r.homeProcess === p);
+      const bqPick = recs.filter(r => r.homeChannel === 'BQ' && r.homeProcess === 'PICK');
+      const nbqPack = recs.filter(r => r.homeChannel === 'Non-BQ' && r.homeProcess === 'PACK');
+      const nbqSubPT = recs.filter(r => r.homeChannel === 'Non-BQ' && r.empType === 'SUB Part time');
+
+      if (nbqSubPT[0]) { nbqSubPT[0].attendance = 'Absent'; nbqSubPT[0].workHrs = 0; nbqSubPT[0].note = 'ไม่แจ้งล่วงหน้า'; }
+      if (nbqSubPT[1]) { nbqSubPT[1].attendance = 'Absent'; nbqSubPT[1].workHrs = 0; nbqSubPT[1].note = 'ขาดงานติดต่อ Vendor แล้ว'; }
+      if (nbqSubPT[2]) { nbqSubPT[2].attendance = 'Sick'; nbqSubPT[2].workHrs = 0; nbqSubPT[2].note = 'ลาป่วยมีใบรับรองแพทย์'; }
+      if (recs[5])  { recs[5].attendance = 'Leave'; recs[5].workHrs = 0; recs[5].note = 'ลากิจล่วงหน้า'; }
+      if (recs[12]) { recs[12].attendance = 'Sick'; recs[12].workHrs = 0; recs[12].note = 'ลาป่วย'; }
+      if (recs[8])  { recs[8].attendance = 'Late'; recs[8].lateMin = 20; recs[8].note = 'รถติดถนนบางนา'; }
+      if (recs[22]) { recs[22].attendance = 'Late'; recs[22].lateMin = 15; }
+      if (recs[41]) { recs[41].attendance = 'Late'; recs[41].lateMin = 30; }
+
+      if (bqPick[0]) { bqPick[0].todayChannel = 'Online'; bqPick[0].todayProcess = 'PACK'; bqPick[0].otHrs = 2; bqPick[0].note = 'ออร์เดอร์ Online พีค ดึงมาช่วยแพ็ก'; }
+      if (bqPick[1]) { bqPick[1].todayChannel = 'Online'; bqPick[1].todayProcess = 'PACK'; bqPick[1].otHrs = 2; bqPick[1].note = 'ดึงช่วยตัดรอบขนส่ง Online 15:00'; }
+      if (bqPick[2]) { bqPick[2].todayChannel = 'Non-BQ'; bqPick[2].todayProcess = 'PICK'; bqPick[2].otHrs = 2; bqPick[2].note = 'ช่วยแทน SUB PT ที่ขาด'; }
+      if (nbqPack[0]) { nbqPack[0].todayProcess = 'QC'; nbqPack[0].otHrs = 2; nbqPack[0].note = 'QC คิวล้น โยกมาช่วยตรวจ'; }
+      const rcv = byProc('Receiving Checker');
+      if (rcv[0]) { rcv[0].todayProcess = 'Receiving Putaway'; rcv[0].otHrs = 1; rcv[0].note = 'ช่วยเก็บสินค้าเข้า Rack ช่วงบ่าย'; }
+      const qc = byProc('QC');
+      if (qc[0]) { qc[0].todayProcess = 'PACK'; qc[0].otHrs = 2; qc[0].note = 'ช่วยแพ็กงานด่วนปลายวัน'; }
+
+      recs.forEach((r, i) => {
+        if (!isWorking(r)) return;
+        if (i % 4 === 1) r.shift = 'กะ 2';
+        else if (i % 9 === 0) r.shift = 'กะ 3';
+        if (i % 5 === 0 && r.otHrs === 0) r.otHrs = 2;
+      });
+    }
+
+    function isWorking(r) { return r.attendance === 'Present' || r.attendance === 'Late'; }
+    function isReallocated(r) { return isWorking(r) && (r.todayProcess !== r.homeProcess || r.todayChannel !== r.homeChannel); }
+    function getDailyStore() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_DAILY) || '{}'); } catch (e) { return {}; } }
+    function saveLocalDailyCache(dateKey, entry) {
+      try {
+        const s = getDailyStore();
+        s[dateKey] = entry;
+        localStorage.setItem(STORAGE_KEY_DAILY, JSON.stringify(s));
+      } catch (e) {}
+    }
+    function todayISO() { const d = new Date(); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }
+
+    // =========================================================================
+    // NAVIGATION & THEME
+    // =========================================================================
+    function switchMainPage(page) {
+      activeMainPage = page;
+      ['tracking', 'dashboard', 'settings'].forEach(p => {
+        document.getElementById('page-' + p).classList.toggle('hidden', p !== page);
+        document.getElementById('nav-' + p).classList.toggle('active', p === page);
+        document.getElementById('headerActions-' + p).classList.toggle('hidden', p !== page);
+      });
+      if (page === 'dashboard') setTimeout(() => renderDashboard(), 20);
+      else if (page === 'tracking') renderTrackingAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function isDark() { return document.documentElement.getAttribute('data-theme') === 'dark'; }
+    function toggleTheme() {
+      const next = isDark() ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      document.getElementById('themeIcon').textContent = next === 'dark' ? '☀️' : '🌙';
+      document.getElementById('themeLabel').textContent = next === 'dark' ? 'Light BI' : 'Dark TV';
+      if (activeMainPage === 'dashboard') renderDashboard();
+    }
+
+    function setDirty(flag) {
+      isDirty = flag;
+      document.getElementById('navDirtyBadge').classList.toggle('hidden', !flag);
+      document.getElementById('dashUnsavedAlert').classList.toggle('hidden', !flag);
+    }
+
+    function populateSupervisorSelect() {
+      const sups = masterEmployees.filter(e => e.status === 'Active' && (e.level === 'L3' || e.level === 'L2'));
+      document.getElementById('supNameSelect').innerHTML = sups.map(s =>
+        `<option value="${s.name} (${s.pos})">${s.name}${s.nick ? ' (' + s.nick + ')' : ''} — ${s.pos} [${s.channel}]</option>`
+      ).join('');
+    }
+
+    // =========================================================================
+    // INIT & DATE CHANGE
+    // =========================================================================
+    function initApp() {
+      loadSavedConfigAndCache();
+      populateSupervisorSelect();
+
+      const store = getDailyStore();
+      const dates = Object.keys(store).sort();
+      document.getElementById('appDate').value = dates.length ? dates[dates.length - 1] : todayISO();
+      onDateChange();
+
+      // Auto-sync from Google Sheet on boot if configured & enabled
+      if (gsConfig.url && gsConfig.key && gsConfig.autoSyncLoad) {
+        syncFromGoogleSheet(true);
+      }
+    }
+
+    function onDateChange() {
+      const dateKey = document.getElementById('appDate').value || todayISO();
+      const store = getDailyStore();
+      selectedKeys.clear();
+
+      if (store[dateKey] && Array.isArray(store[dateKey].records)) {
+        publishedEntry = store[dateKey];
+        draftRecords = JSON.parse(JSON.stringify(store[dateKey].records));
+        verifiedInfo = store[dateKey].verified || null;
+        document.getElementById('lastSavedLabel').textContent = `✓ บันทึกล่าสุด: ${dateKey} เวลา ${store[dateKey].savedAt}`;
+      } else {
+        const seeded = buildDefaultRecords(true);
+        const now = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        draftRecords = seeded;
+        verifiedInfo = null;
+        publishedEntry = { date: dateKey, savedAt: now + ' (เริ่มต้น)', verified: null, records: JSON.parse(JSON.stringify(seeded)) };
+        document.getElementById('lastSavedLabel').textContent = `ข้อมูลวันที่ ${dateKey} — กด 💾 บันทึก เมื่อแก้ไขเสร็จ`;
+      }
+      setDirty(false);
+      updateWorkflowBadge();
+      renderTrackingAll();
+      renderDashboard();
+    }
+
+    // SINGLE SAVE BUTTON -> AUTO-UPDATES DASHBOARD + AUTO-PUSHES TO GOOGLE SHEET!
+    async function saveDailyTracking() {
+      const dateKey = document.getElementById('appDate').value || todayISO();
+      const now = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      const entry = {
+        date: dateKey,
+        savedAt: now,
+        verified: verifiedInfo,
+        records: JSON.parse(JSON.stringify(draftRecords))
+      };
+
+      publishedEntry = entry;
+      saveLocalDailyCache(dateKey, entry);
+      document.getElementById('dashDataMode').value = 'live';
+      setDirty(false);
+      updateWorkflowBadge();
+      renderDashboard();
+
+      const btn = document.getElementById('btnSaveMain');
+      if (gsConfig.url && gsConfig.key && gsConfig.autoPushSave) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spin">⏳</span><span>กำลังส่งขึ้นชีต...</span>';
+        const pushed = await pushDailyToGoogleSheet(entry);
+        btn.disabled = false;
+        btn.innerHTML = '<span>💾</span><span>บันทึก</span>';
+        if (pushed) {
+          document.getElementById('lastSavedLabel').textContent = `☁ บันทึก & ส่งขึ้น Google Sheet แล้ว (${dateKey} เวลา ${now})`;
+          showToast(`☁ บันทึกวันที่ ${dateKey} สำเร็จ! อัปเดต Dashboard และ Google Sheet เรียบร้อย`);
+        } else {
+          document.getElementById('lastSavedLabel').textContent = `✓ บันทึกในเครื่องแล้ว (${dateKey} เวลา ${now}) — ส่งขึ้นชีตไม่สำเร็จ`;
+          showToast(`💾 บันทึกขึ้น Dashboard แล้ว (แต่ส่งขึ้น Google Sheet ไม่สำเร็จ ดู Log ในหน้าตั้งค่า)`);
+        }
+      } else {
+        document.getElementById('lastSavedLabel').textContent = `✓ บันทึกสำเร็จ (${dateKey} เวลา ${now}) — อัปเดตขึ้น Dashboard อัตโนมัติแล้ว`;
+        showToast(`💾 บันทึกวันที่ ${dateKey} สำเร็จ! อัปเดตขึ้นหน้า Dashboard โดยอัตโนมัติแล้ว`);
+      }
+    }
+
+    function updateWorkflowBadge() {
+      const el = document.getElementById('workflowBadge');
+      if (verifiedInfo) {
+        el.textContent = `✓ ยืนยันแล้วโดย ${verifiedInfo.by} (${verifiedInfo.at})`;
+        el.className = 'px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]';
+      } else {
+        el.textContent = 'สถานะ: Draft (รอหัวหน้างานยืนยัน)';
+        el.className = 'px-2.5 py-1 rounded-lg bg-amber-100 text-amber-800 font-bold text-[11px]';
+      }
+    }
+
+    // =========================================================================
+    // DAILY TRACKING INTERACTIONS
+    // =========================================================================
+    function setAttendance(key, status) {
+      const r = draftRecords.find(x => x.key === key);
+      if (!r) return;
+      r.attendance = status;
+      if (status === 'Present') { r.lateMin = 0; r.workHrs = 8; }
+      else if (status === 'Late') { if (!r.lateMin) r.lateMin = 15; r.workHrs = 8; }
+      else { r.lateMin = 0; r.workHrs = 0; r.otHrs = 0; }
+      verifiedInfo = null; setDirty(true); updateWorkflowBadge(); renderTrackingAll();
+    }
+    function updateTrackField(key, field, val) {
+      const r = draftRecords.find(x => x.key === key);
+      if (!r) return;
+      if (field === 'otHrs' || field === 'lateMin') r[field] = Math.max(0, Number(val) || 0);
+      else r[field] = val;
+      verifiedInfo = null; setDirty(true); updateWorkflowBadge(); renderTrackingAll();
+    }
+    function resetRowToHome(key) {
+      const r = draftRecords.find(x => x.key === key);
+      if (!r) return;
+      r.todayChannel = r.homeChannel; r.todayProcess = r.homeProcess;
+      setDirty(true); renderTrackingAll();
+    }
+    function markAllPresent() {
+      draftRecords.forEach(r => { r.attendance = 'Present'; r.lateMin = 0; r.todayChannel = r.homeChannel; r.todayProcess = r.homeProcess; r.workHrs = 8; r.otHrs = 0; r.note = ''; });
+      verifiedInfo = null; setDirty(true); updateWorkflowBadge(); renderTrackingAll();
+      showToast('✓ ตั้งค่าทุกคนเป็นมาปกติตามหน้าที่หลักแล้ว (กด 💾 บันทึก เพื่อยืนยัน)');
+    }
+    function copyYesterday() {
+      const dateKey = document.getElementById('appDate').value;
+      const store = getDailyStore();
+      const prev = Object.keys(store).filter(d => d < dateKey).sort();
+      if (!prev.length) { showToast('⚠ ยังไม่มีข้อมูลวันก่อนหน้าที่บันทึกไว้'); return; }
+      draftRecords = JSON.parse(JSON.stringify(store[prev[prev.length - 1]].records));
+      verifiedInfo = null; setDirty(true); updateWorkflowBadge(); renderTrackingAll();
+      showToast(`📋 คัดลอกค่าจากวันที่ ${prev[prev.length - 1]} แล้ว`);
+    }
+    function loadDemoDay() {
+      draftRecords = buildDefaultRecords(true);
+      verifiedInfo = null; setDirty(true); updateWorkflowBadge(); renderTrackingAll();
+      showToast('✨ โหลดตัวอย่างวันทำงานแล้ว — กด "💾 บันทึก" เพื่ออัปเดต Dashboard');
+    }
+
+    function toggleRowSelect(key, c) { if (c) selectedKeys.add(key); else selectedKeys.delete(key); updateBulkBar(); }
+    function toggleSelectAll(c) { getFilteredTracking().forEach(r => { if (c) selectedKeys.add(r.key); else selectedKeys.delete(r.key); }); renderTrackingTable(); updateBulkBar(); }
+    function clearSelection() { selectedKeys.clear(); document.getElementById('chkAll').checked = false; renderTrackingTable(); updateBulkBar(); }
+    function updateBulkBar() { document.getElementById('bulkCount').textContent = `เลือกแล้ว ${selectedKeys.size} คน`; document.getElementById('bulkBar').classList.toggle('hidden', selectedKeys.size === 0); }
+    function applyBulkUpdate() {
+      const ch = document.getElementById('bulkTargetChannel').value;
+      const pr = document.getElementById('bulkTargetProc').value;
+      const ot = document.getElementById('bulkTargetOT').value;
+      let cnt = 0;
+      draftRecords.forEach(r => {
+        if (selectedKeys.has(r.key) && isWorking(r)) {
+          if (ch) r.todayChannel = ch;
+          if (pr) r.todayProcess = pr;
+          if (ot !== '') r.otHrs = Number(ot);
+          if ((ch || pr) && !r.note) r.note = 'โยกช่วยหน้างาน (Bulk)';
+          cnt++;
+        }
+      });
+      clearSelection();
+      document.getElementById('bulkTargetChannel').value = '';
+      document.getElementById('bulkTargetProc').value = '';
+      document.getElementById('bulkTargetOT').value = '';
+      setDirty(true); renderTrackingAll();
+      showToast(`🔄 โยกงานให้ ${cnt} คนแล้ว (กด 💾 บันทึก เพื่ออัปเดต Dashboard)`);
+    }
+
+    function openAddSubModal() { document.getElementById('newSubName').value = ''; document.getElementById('addSubModal').classList.remove('hidden'); }
+    function closeAddSubModal() { document.getElementById('addSubModal').classList.add('hidden'); }
+    function confirmAddSub() {
+      const name = document.getElementById('newSubName').value.trim();
+      if (!name) { alert('กรุณากรอกชื่อ-นามสกุล'); return; }
+      const vendor = document.getElementById('newSubVendor').value;
+      const ch = document.getElementById('newSubChannel').value;
+      const proc = document.getElementById('newSubProc').value;
+      const shift = document.getElementById('newSubShift').value;
+      draftRecords.unshift({
+        key: 'WALKIN_' + Date.now(), id: 'SUB-TEMP', name, nick: 'เสริมรายวัน',
+        level: 'L1', pos: 'Operator', dept: 'แผนก คลังสินค้า', aff: 'Sub', vendor, empType: 'SUB Part time',
+        homeChannel: ch, homeProcess: proc, isWalkIn: true,
+        attendance: 'Present', lateMin: 0, shift, todayChannel: ch, todayProcess: proc,
+        workHrs: 8, otHrs: 0, note: 'SUB รายวันเสริมใหม่'
+      });
+      closeAddSubModal(); setDirty(true); renderTrackingAll();
+      showToast(`+ เพิ่ม "${name}" แล้ว (กด 💾 บันทึก เพื่ออัปเดต Dashboard)`);
+    }
+
+    function openVerifyModal() { document.getElementById('verifyModal').classList.remove('hidden'); }
+    function closeVerifyModal() { document.getElementById('verifyModal').classList.add('hidden'); }
+    function confirmSupervisorVerify() {
+      const by = document.getElementById('supNameSelect').value;
+      const note = document.getElementById('supNoteInput').value.trim();
+      const at = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+      verifiedInfo = { by, at, note };
+      closeVerifyModal();
+      saveDailyTracking();
+    }
+
+    function quickFilterStatus(st) { const sel = document.getElementById('fltStatus'); sel.value = sel.value === st ? 'ALL' : st; renderTrackingTable(); }
+    function clearTrackingFilters() {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('fltChannel').value = 'ALL';
+      document.getElementById('fltProcess').value = 'ALL';
+      document.getElementById('fltVendor').value = 'ALL';
+      document.getElementById('fltStatus').value = 'ALL';
+      renderTrackingTable();
+    }
+
+    function getFilteredTracking() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const ch = document.getElementById('fltChannel').value;
+      const pr = document.getElementById('fltProcess').value;
+      const vn = document.getElementById('fltVendor').value;
+      const st = document.getElementById('fltStatus').value;
+      return draftRecords.filter(r => {
+        if (ch !== 'ALL' && r.todayChannel !== ch && r.homeChannel !== ch) return false;
+        if (pr !== 'ALL' && r.todayProcess !== pr) return false;
+        if (vn === 'PB' && r.aff !== 'PB') return false;
+        if (vn === 'SUB' && r.aff === 'PB') return false;
+        if (st === 'Present' && r.attendance !== 'Present') return false;
+        if (st === 'Late' && r.attendance !== 'Late') return false;
+        if (st === 'Absent' && r.attendance !== 'Absent') return false;
+        if (st === 'LeaveAny' && r.attendance !== 'Sick' && r.attendance !== 'Leave') return false;
+        if (st === 'NotPresent' && isWorking(r)) return false;
+        if (st === 'Reallocated' && !isReallocated(r)) return false;
+        if (q && !`${r.id} ${r.name} ${r.nick} ${r.vendor} ${r.homeProcess} ${r.todayProcess}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderTrackingAll() {
+      const total = draftRecords.length;
+      const pb = draftRecords.filter(r => r.aff === 'PB').length;
+      const present = draftRecords.filter(r => r.attendance === 'Present').length;
+      const late = draftRecords.filter(r => r.attendance === 'Late').length;
+      const sick = draftRecords.filter(r => r.attendance === 'Sick').length;
+      const leave = draftRecords.filter(r => r.attendance === 'Leave').length;
+      const absent = draftRecords.filter(r => r.attendance === 'Absent').length;
+      const realloc = draftRecords.filter(isReallocated).length;
+      const otTot = draftRecords.reduce((s, r) => s + (isWorking(r) ? r.otHrs : 0), 0);
+      const otPpl = draftRecords.filter(r => isWorking(r) && r.otHrs > 0).length;
+
+      document.getElementById('sumTotal').textContent = total;
+      document.getElementById('sumTotalSub').textContent = `PB ${pb} • Sub ${total - pb}`;
+      document.getElementById('sumPresent').textContent = present;
+      document.getElementById('sumAttendRate').textContent = `เข้างานรวม ${total ? (((present + late) / total) * 100).toFixed(1) : 0}% (${present + late} คน)`;
+      document.getElementById('sumLate').textContent = late;
+      document.getElementById('sumLeave').textContent = sick + leave;
+      document.getElementById('sumLeaveSplit').textContent = `ป่วย ${sick} • กิจ ${leave}`;
+      document.getElementById('sumAbsent').textContent = absent;
+      document.getElementById('sumRealloc').textContent = realloc;
+      document.getElementById('sumOT').innerHTML = `${otTot} <span class="text-xs font-normal">ชม.</span>`;
+      document.getElementById('sumOTPpl').textContent = `ทำ OT ${otPpl} คน`;
+
+      const shortNames = {
+        'Receiving Checker': 'Receipt', 'Receiving Putaway': 'Putaway', 'Receiving Data Entry': 'Data Entry',
+        'Forklift / Replenish': 'Forklift', 'CS / Billing': 'CS/Billing', 'PICK': 'PICK', 'QC': 'QC', 'PACK': 'PACK', 'บริหาร / สนับสนุน': 'บริหาร/อื่นๆ'
+      };
+      document.getElementById('processFlowStrip').innerHTML = ALL_PROCESSES.map(proc => {
+        const homeCnt = draftRecords.filter(r => r.homeProcess === proc).length;
+        const actualCnt = draftRecords.filter(r => isWorking(r) && r.todayProcess === proc).length;
+        const movedIn = draftRecords.filter(r => isWorking(r) && r.todayProcess === proc && r.homeProcess !== proc).length;
+        const movedOut = draftRecords.filter(r => isWorking(r) && r.homeProcess === proc && r.todayProcess !== proc).length;
+        const absHere = draftRecords.filter(r => !isWorking(r) && r.homeProcess === proc).length;
+        const isRisk = (proc === 'Forklift / Replenish' && actualCnt < 2) || (homeCnt > 0 && actualCnt / homeCnt < 0.8);
+        return `
+          <div onclick="document.getElementById('fltProcess').value='${proc}';renderTrackingTable();" class="cursor-pointer rounded-xl border p-2.5 transition hover:border-blue-500 ${isRisk ? 'border-rose-400 bg-rose-50/70' : movedIn > 0 ? 'border-amber-300 bg-amber-50/40' : 'border-slate-200 bg-slate-50/60'}">
+            <div class="text-[11px] font-bold text-slate-700 truncate">${shortNames[proc]}</div>
+            <div class="mt-1 flex items-baseline justify-between">
+              <span class="text-lg font-bold ${isRisk ? 'text-rose-600' : 'text-slate-900'}">${actualCnt}</span>
+              <span class="text-[10px] text-slate-400">/ ${homeCnt} ฐาน</span>
+            </div>
+            <div class="mt-1 flex flex-wrap gap-1 text-[9px] font-bold">
+              ${movedIn > 0 ? `<span class="px-1 rounded bg-emerald-100 text-emerald-700">+${movedIn} เข้า</span>` : ''}
+              ${movedOut > 0 ? `<span class="px-1 rounded bg-amber-100 text-amber-800">-${movedOut} ออก</span>` : ''}
+              ${absHere > 0 ? `<span class="px-1 rounded bg-rose-100 text-rose-700">-${absHere} ลา/ขาด</span>` : ''}
+              ${!movedIn && !movedOut && !absHere ? `<span class="text-slate-400 font-normal">ครบปกติ</span>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      renderTrackingTable();
+      renderTrackingLogs();
+    }
+
+    function renderTrackingTable() {
+      const list = getFilteredTracking();
+      document.getElementById('showingCount').textContent = `แสดง ${list.length} / ${draftRecords.length} คน`;
+      const chColors = { 'BQ': 'text-blue-700 bg-blue-50', 'Non-BQ': 'text-emerald-700 bg-emerald-50', 'Online': 'text-orange-700 bg-orange-50', 'Over all': 'text-indigo-700 bg-indigo-50' };
+      const attOptions = [
+        { val: 'Present', label: '✓ มาทำงานปกติ' },
+        { val: 'Late',    label: '⏰ มาสาย (Late)' },
+        { val: 'Sick',    label: '🩺 ลาป่วย (Sick)' },
+        { val: 'Leave',   label: '📄 ลากิจ / พักร้อน' },
+        { val: 'Absent',  label: '✕ ขาดงาน (Absent)' },
+        { val: 'Off',     label: '⏸ วันหยุด (Off)' }
+      ];
+
+      document.getElementById('trackingBody').innerHTML = list.map(r => {
+        const working = isWorking(r);
+        const realloc = isReallocated(r);
+        const procChanged = working && r.todayProcess !== r.homeProcess;
+        const chChanged = working && r.todayChannel !== r.homeChannel;
+        const rowClass = !working ? (r.attendance === 'Absent' ? 'row-absent' : 'row-leave') : realloc ? 'row-reallocated' : (r.attendance === 'Late' ? 'row-late' : 'hover:bg-slate-50');
+
+        return `
+          <tr class="${rowClass} transition">
+            <td class="py-2 px-2.5 text-center"><input type="checkbox" ${selectedKeys.has(r.key) ? 'checked' : ''} onchange="toggleRowSelect('${r.key}',this.checked)" class="accent-indigo-600 cursor-pointer" /></td>
+            <td class="py-2 px-2.5">
+              <div class="font-bold text-slate-900 flex items-center gap-1.5">
+                <span>${r.name}</span>
+                ${r.nick ? `<span class="text-[11px] font-normal text-slate-400">(${r.nick})</span>` : ''}
+                ${r.isWalkIn ? `<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-bold">NEW</span>` : ''}
+              </div>
+              <div class="text-[10px] text-slate-500 mt-0.5"><span class="font-mono">${r.id || 'ไม่มีรหัส'}</span> • <b>${r.vendor}</b> • ${r.empType}</div>
+            </td>
+            <td class="py-2 px-2">
+              <span class="inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${chColors[r.homeChannel] || 'bg-slate-100'}">${r.homeChannel}</span>
+              <div class="text-[11px] font-medium text-slate-600 mt-0.5">${r.homeProcess}</div>
+            </td>
+            <td class="py-2 px-2">
+              <div class="flex items-center gap-1.5">
+                <select onchange="setAttendance('${r.key}', this.value)" class="att-select att-${r.attendance} flex-1">
+                  ${attOptions.map(o => `<option value="${o.val}" ${r.attendance === o.val ? 'selected' : ''}>${o.label}</option>`).join('')}
+                </select>
+                ${r.attendance === 'Late' ? `<input type="number" min="1" max="300" value="${r.lateMin}" onchange="updateTrackField('${r.key}','lateMin',this.value)" title="สายกี่นาที" class="w-12 px-1 py-1 text-[11px] text-center rounded-lg border border-amber-400 bg-amber-50 font-bold text-amber-900" /><span class="text-[10px] text-amber-700 font-semibold">น.</span>` : ''}
+              </div>
+            </td>
+            <td class="py-2 px-2">
+              <select ${!working ? 'disabled' : ''} onchange="updateTrackField('${r.key}','shift',this.value)" class="compact-select w-full ${!working ? 'opacity-40 bg-slate-100' : ''}">
+                ${['กะ 1','กะ 2','กะ 3'].map(s => `<option value="${s}" ${r.shift === s ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-2 px-2">
+              <select ${!working ? 'disabled' : ''} onchange="updateTrackField('${r.key}','todayChannel',this.value)" class="compact-select w-full ${chChanged ? 'changed' : ''} ${!working ? 'opacity-40 bg-slate-100' : ''}">
+                ${CHANNELS.map(c => `<option value="${c}" ${r.todayChannel === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-2 px-2">
+              <div class="flex items-center gap-1">
+                <select ${!working ? 'disabled' : ''} onchange="updateTrackField('${r.key}','todayProcess',this.value)" class="compact-select flex-1 ${procChanged ? 'changed' : ''} ${!working ? 'opacity-40 bg-slate-100' : ''}">
+                  ${ALL_PROCESSES.map(p => `<option value="${p}" ${r.todayProcess === p ? 'selected' : ''}>${p}</option>`).join('')}
+                </select>
+                ${realloc ? `<button type="button" onclick="resetRowToHome('${r.key}')" title="คืนค่าหน้าที่หลัก" class="px-1.5 py-1 rounded bg-amber-200 hover:bg-amber-300 text-amber-900 text-[10px] font-bold">↺</button>` : ''}
+              </div>
+              ${realloc ? `<div class="text-[10px] font-bold text-violet-700 mt-0.5">🔄 โยกจาก ${r.homeChannel}/${r.homeProcess}</div>` : ''}
+            </td>
+            <td class="py-2 px-2 text-center">
+              <select ${!working ? 'disabled' : ''} onchange="updateTrackField('${r.key}','otHrs',this.value)" class="compact-select w-20 text-center ${r.otHrs > 0 ? 'border-orange-400 bg-orange-50 text-orange-800 font-bold' : ''} ${!working ? 'opacity-40 bg-slate-100' : ''}">
+                ${[0, 1, 1.5, 2, 2.5, 3, 4].map(h => `<option value="${h}" ${r.otHrs === h ? 'selected' : ''}>${h === 0 ? '0' : '+' + h + ' ชม.'}</option>`).join('')}
+              </select>
+            </td>
+            <td class="py-2 px-2.5">
+              <input type="text" value="${(r.note || '').replace(/"/g, '&quot;')}" onchange="updateTrackField('${r.key}','note',this.value)" placeholder="ระบุเหตุผล..." class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white/80 text-[11px] focus:outline-none focus:border-blue-500" />
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="9" class="py-8 text-center text-slate-400">ไม่พบรายชื่อตามตัวกรอง</td></tr>';
+    }
+
+    function renderTrackingLogs() {
+      const reallocs = draftRecords.filter(isReallocated);
+      document.getElementById('reallocLogCnt').textContent = `${reallocs.length} คน`;
+      document.getElementById('reallocLogList').innerHTML = reallocs.length
+        ? reallocs.map(r => `<div class="p-2 rounded-lg bg-violet-50 border border-violet-200 flex flex-wrap justify-between gap-2"><div><b>${r.name}</b> <span class="text-slate-500">(${r.vendor})</span> <span class="ml-1 text-violet-800 font-semibold">${r.homeChannel}/${r.homeProcess} → ${r.todayChannel}/${r.todayProcess}</span></div><span class="text-[11px] text-slate-500">${r.note || '-'}</span></div>`).join('')
+        : '<div class="text-slate-400 py-3 text-center">ยังไม่มีรายการโยกงานในวันนี้</div>';
+
+      const absList = draftRecords.filter(r => r.attendance !== 'Present');
+      const lbl = { Late: '⏰ มาสาย', Sick: '🩺 ลาป่วย', Leave: '📄 ลากิจ', Absent: '✕ ขาดงาน', Off: 'วันหยุด' };
+      const cls = { Late: 'bg-amber-50 border-amber-200 text-amber-900', Sick: 'bg-sky-50 border-sky-200 text-sky-900', Leave: 'bg-indigo-50 border-indigo-200 text-indigo-900', Absent: 'bg-rose-50 border-rose-200 text-rose-900', Off: 'bg-slate-50 border-slate-200 text-slate-700' };
+      document.getElementById('absLogCnt').textContent = `${absList.length} คน`;
+      document.getElementById('absLogList').innerHTML = absList.length
+        ? absList.map(r => `<div class="p-2 rounded-lg border flex flex-wrap justify-between gap-2 ${cls[r.attendance] || ''}"><div><span class="font-bold mr-1.5">${lbl[r.attendance]}${r.attendance === 'Late' ? ' ' + r.lateMin + ' น.' : ''}</span><b>${r.name}</b> <span class="opacity-75">(${r.homeChannel} • ${r.homeProcess})</span></div><span class="text-[11px] opacity-80">${r.note || '-'}</span></div>`).join('')
+        : '<div class="text-emerald-600 py-3 text-center font-medium">✓ พนักงานทุกคนมาทำงานตรงเวลา 100%</div>';
+    }
+
+    // =========================================================================
+    // DASHBOARD ENGINE (PAGE 2)
+    // =========================================================================
+    function setDashSubView(v) {
+      dashSubView = v;
+      ['unified', 'exec', 'daily'].forEach(k => document.getElementById('subtab-' + k).classList.toggle('active', k === v));
+      document.getElementById('section-daily').classList.toggle('hidden', v === 'exec');
+      document.getElementById('section-exec').classList.toggle('hidden', v === 'daily');
+      if (v === 'exec') setDrillTab('matrix');
+      if (v === 'daily') setDrillTab('stations');
+      setTimeout(() => renderDashboard(), 20);
+    }
+
+    function setDrillTab(t) {
+      dashDrillTab = t;
+      ['stations', 'realloc', 'matrix', 'roster'].forEach(k => {
+        document.getElementById('dpanel-' + k).classList.toggle('hidden', k !== t);
+        document.getElementById('drill-' + k).className = k === t
+          ? 'px-2.5 py-1 rounded-md bg-blue-600 text-white font-semibold'
+          : 'px-2.5 py-1 rounded-md text-muted';
+      });
+    }
+
+    function setChannel(ch) {
+      selectedChannel = ch;
+      document.querySelectorAll('[data-ch]').forEach(b => b.classList.toggle('active', b.dataset.ch === ch));
+      renderDashboard();
+    }
+
+    function resetDashFilters() {
+      selectedChannel = 'ALL';
+      document.getElementById('slicerAff').value = 'ALL';
+      document.getElementById('slicerDept').value = 'ALL';
+      document.getElementById('slicerStatus').value = 'Active';
+      document.getElementById('dashDataMode').value = 'live';
+      document.getElementById('shiftSelect').value = 'ALL';
+      setChannel('ALL');
+    }
+
+    function getFilteredMaster() {
+      const aff = document.getElementById('slicerAff').value;
+      const dept = document.getElementById('slicerDept').value;
+      const st = document.getElementById('slicerStatus').value;
+      return masterEmployees.filter(e => {
+        if (selectedChannel !== 'ALL' && e.channel !== selectedChannel) return false;
+        if (aff !== 'ALL' && e.aff !== aff) return false;
+        if (dept !== 'ALL' && e.dept !== dept) return false;
+        if (st !== 'ALL' && e.status !== st) return false;
+        return true;
+      });
+    }
+
+    function killChart(id) { if (charts[id]) { charts[id].destroy(); delete charts[id]; } }
+    function cTheme() {
+      const dark = isDark();
+      return {
+        text: dark ? '#CBD5E1' : '#334155',
+        muted: dark ? '#94A3B8' : '#64748B',
+        grid: dark ? 'rgba(51, 65, 85, 0.45)' : '#F1F5F9',
+        planBar: dark ? 'rgba(148, 163, 184, 0.35)' : '#CBD5E1',
+        pbBar: dark ? '#38BDF8' : '#0B2545'
+      };
+    }
+
+    function renderDashboard() {
+      if (!publishedEntry) return;
+      const master = getFilteredMaster();
+      const activeMaster = master.filter(e => e.status === 'Active');
+      const dataMode = document.getElementById('dashDataMode').value;
+      const shiftFilter = document.getElementById('shiftSelect').value;
+      const aff = document.getElementById('slicerAff').value;
+      const dept = document.getElementById('slicerDept').value;
+
+      const dailyRecs = publishedEntry.records.filter(r => {
+        if (aff !== 'ALL' && r.aff !== aff) return false;
+        if (dept !== 'ALL' && r.dept !== dept) return false;
+        if (selectedChannel !== 'ALL' && r.todayChannel !== selectedChannel && r.homeChannel !== selectedChannel) return false;
+        return true;
+      });
+      const matchShift = r => shiftFilter === 'ALL' || r.shift === shiftFilter;
+      const chKeys = ['BQ', 'Non-BQ', 'Online', 'Over all'];
+
+      let chPlan, chAct, stationStats, otTotal, otPpl, leaveCnt, absCnt, lateCnt, reallocs, shiftPlanArr, shiftActArr;
+
+      if (dataMode === 'live') {
+        chPlan = chKeys.map(k => dailyRecs.filter(r => r.homeChannel === k && matchShift(r)).length);
+        chAct  = chKeys.map(k => dailyRecs.filter(r => isWorking(r) && matchShift(r) && r.todayChannel === k).length);
+
+        stationStats = baseStations.map(st => {
+          const pool = activeMaster.filter(e => e[st.key] === 1).length;
+          const plan = dailyRecs.filter(r => r.homeProcess === st.procName && matchShift(r)).length;
+          const actual = dailyRecs.filter(r => isWorking(r) && matchShift(r) && r.todayProcess === st.procName).length;
+          const movedIn = dailyRecs.filter(r => isWorking(r) && matchShift(r) && r.todayProcess === st.procName && r.homeProcess !== st.procName).length;
+          const movedOut = dailyRecs.filter(r => isWorking(r) && matchShift(r) && r.homeProcess === st.procName && r.todayProcess !== st.procName).length;
+          const pct = plan > 0 ? Math.round((actual / plan) * 100) : 100;
+          const isCritical = (plan > 0 && pct < 85) || (pool > 0 && pool <= 4 && actual < 2);
+          return { ...st, pool, plan, actual, movedIn, movedOut, pct, isCritical };
+        });
+
+        const scoped = dailyRecs.filter(matchShift);
+        const workingScoped = scoped.filter(isWorking);
+        otTotal = workingScoped.reduce((s, r) => s + (Number(r.otHrs) || 0), 0);
+        otPpl = workingScoped.filter(r => (Number(r.otHrs) || 0) > 0).length;
+        leaveCnt = scoped.filter(r => r.attendance === 'Sick' || r.attendance === 'Leave').length;
+        absCnt = scoped.filter(r => r.attendance === 'Absent').length;
+        lateCnt = workingScoped.filter(r => r.attendance === 'Late').length;
+        reallocs = workingScoped.filter(isReallocated);
+
+        shiftPlanArr = ['กะ 1', 'กะ 2', 'กะ 3'].map(s => dailyRecs.filter(r => r.shift === s).length);
+        shiftActArr  = ['กะ 1', 'กะ 2', 'กะ 3'].map(s => dailyRecs.filter(r => isWorking(r) && r.shift === s).length);
+
+        document.getElementById('dashSyncStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> ข้อมูลจริงวันที่ ${publishedEntry.date} (บันทึก ${publishedEntry.savedAt})`;
+        document.getElementById('activeModeNote').textContent = `แหล่งข้อมูล: Daily Tracking (${publishedEntry.date}) • ${masterSourceInfo.name}`;
+      } else {
+        const isPeak = dataMode === 'sim_peak';
+        const mult = isPeak ? { 'BQ': 1.15, 'Non-BQ': 1.25, 'Online': 1.55, 'Over all': 1.12 } : { 'BQ': 1, 'Non-BQ': 1, 'Online': 1, 'Over all': 1 };
+        const rate = isPeak ? { 'BQ': 0.96, 'Non-BQ': 0.92, 'Online': 1.0, 'Over all': 0.94 } : { 'BQ': 0.88, 'Non-BQ': 0.73, 'Online': 0.86, 'Over all': 0.88 };
+        chPlan = chKeys.map(k => Math.round(dailyRecs.filter(r => r.homeChannel === k && matchShift(r)).length * mult[k]));
+        chAct  = chKeys.map(k => Math.round(dailyRecs.filter(r => r.homeChannel === k && matchShift(r)).length * rate[k]));
+        stationStats = baseStations.map(st => {
+          const pool = activeMaster.filter(e => e[st.key] === 1).length;
+          const base = dailyRecs.filter(r => r.homeProcess === st.procName && matchShift(r)).length;
+          const plan = isPeak ? Math.round(base * 1.22) : base;
+          const actual = isPeak ? Math.round(base * 0.95) : Math.round(base * 0.78);
+          const pct = plan > 0 ? Math.round((actual / plan) * 100) : 100;
+          return { ...st, pool, plan, actual, movedIn: 0, movedOut: 0, pct, isCritical: (plan > 0 && pct < 85) || (pool > 0 && pool <= 4) };
+        });
+        otTotal = isPeak ? 112 : 86; otPpl = isPeak ? 42 : 34; leaveCnt = isPeak ? 2 : 5; absCnt = isPeak ? 3 : 11; lateCnt = 4; reallocs = [];
+        shiftPlanArr = isPeak ? [60, 30, 16] : [52, 24, 10];
+        shiftActArr  = isPeak ? [50, 23, 8]  : [43, 18, 8];
+        document.getElementById('dashSyncStatus').innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-500"></span> โหมดจำลอง (${isPeak ? 'วันพีค +25%' : 'SUB ขาดสูง'})`;
+        document.getElementById('activeModeNote').textContent = 'โหมดจำลองสถานการณ์';
+      }
+
+      const totPlan = chPlan.reduce((a, b) => a + b, 0);
+      const totAct = chAct.reduce((a, b) => a + b, 0);
+      const fillRate = totPlan > 0 ? (totAct / totPlan) * 100 : 0;
+      const gap = totAct - totPlan;
+      const criticals = stationStats.filter(s => s.isCritical);
+
+      const mTotal = master.length;
+      const pbCnt = master.filter(e => e.empType === 'Full time').length;
+      const sftCnt = master.filter(e => e.empType === 'SUB Full time').length;
+      const sptCnt = master.filter(e => e.empType === 'SUB Part time').length;
+      const subPct = mTotal ? ((sftCnt + sptCnt) / mTotal * 100).toFixed(1) : '0.0';
+      const multiCnt = master.filter(e => window.DBN_UTILS.skillCount(e) >= 3).length;
+      const zeroSkill = master.filter(e => window.DBN_UTILS.skillCount(e) === 0).length;
+      const l3 = master.filter(e => e.level === 'L3').length;
+      const l2 = master.filter(e => e.level === 'L2').length;
+      const l1 = master.filter(e => e.level === 'L1').length;
+      const span = (l3 + l2) > 0 ? `1 : ${(l1 / (l3 + l2)).toFixed(1)}` : (l1 > 0 ? 'ไม่มี L2!' : '—');
+      const verified = master.filter(e => e.audit === 'ถูกต้อง / ตรงกัน').length;
+      const absRate = totPlan > 0 ? (((leaveCnt + absCnt) / totPlan) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiActual').textContent = totAct;
+      document.getElementById('kpiPlan').textContent = `/ ${totPlan} Plan`;
+      document.getElementById('kpiFillBadge').textContent = `${fillRate.toFixed(1)}%`;
+      document.getElementById('kpiFillBadge').className = fillRate >= 92 ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-600' : fillRate >= 82 ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600' : 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-500';
+      document.getElementById('kpiFillBar').style.width = `${Math.min(100, fillRate)}%`;
+      document.getElementById('kpiGapNote').textContent = dataMode === 'live' ? `🔄 โยกงาน ${reallocs.length} คน • มาสาย ${lateCnt} คน` : (gap >= 0 ? `เพียงพอ (+${gap})` : `ขาด ${gap} คน`);
+
+      document.getElementById('kpiMasterHC').textContent = mTotal;
+      document.getElementById('kpiSubTag').textContent = `Sub ${subPct}%`;
+      document.getElementById('barPB').style.width = mTotal ? `${pbCnt / mTotal * 100}%` : '0%';
+      document.getElementById('barSubFT').style.width = mTotal ? `${sftCnt / mTotal * 100}%` : '0%';
+      document.getElementById('barSubPT').style.width = mTotal ? `${sptCnt / mTotal * 100}%` : '0%';
+      document.getElementById('kpiMixText').innerHTML = `<span>PB: <b>${pbCnt}</b></span><span>S-FT: <b>${sftCnt}</b></span><span>S-PT: <b>${sptCnt}</b></span>`;
+
+      document.getElementById('kpiOT').textContent = otTotal;
+      document.getElementById('kpiAbsRate').textContent = `${absRate}%`;
+      document.getElementById('kpiOTSub').textContent = `ทำ OT ${otPpl} คน • ลา ${leaveCnt} / ขาด ${absCnt}`;
+
+      document.getElementById('kpiReallocBadge').textContent = `🔄 ${reallocs.length} คน`;
+      document.getElementById('kpiMultiPct').textContent = `${mTotal ? (multiCnt / mTotal * 100).toFixed(1) : 0}%`;
+      document.getElementById('kpiMultiCnt').textContent = `(${multiCnt} คน)`;
+      document.getElementById('kpiZeroSkill').textContent = `0 Skill: ${zeroSkill}`;
+
+      document.getElementById('kpiSpan').textContent = span;
+      document.getElementById('kpiLevels').innerHTML = `<span>L3: <b>${l3}</b></span><span>L2: <b>${l2}</b></span><span>L1: <b>${l1}</b></span>`;
+
+      document.getElementById('kpiAlertCnt').textContent = `${criticals.length} จุดเสี่ยง`;
+      document.getElementById('kpiAuditPct').textContent = `${mTotal ? (verified / mTotal * 100).toFixed(1) : 0}%`;
+      document.getElementById('kpiAlertNote').textContent = `⚠ ${criticals.length ? criticals[0].short : 'ปกติ'} • Audit แก้ ${mTotal - verified} คน`;
+
+      if (dashSubView !== 'exec') {
+        drawCoesChannel(chKeys, chPlan, chAct);
+        drawCoesProcess(stationStats);
+        drawCoesShift(shiftPlanArr, shiftActArr);
+        drawCoesWeekly(totPlan, totAct, otTotal);
+      }
+      if (dashSubView !== 'daily') {
+        drawEmpMix(master);
+        drawVendor(master);
+        drawDomains(master);
+      }
+
+      drawStationTiles(stationStats);
+      drawDashReallocTable(reallocs);
+      drawMatrixTable(master);
+      drawRosterTable(master);
+      drawBriefingCard(master, { totPlan, totAct, fillRate, lateCnt, leaveCnt, absCnt, otTotal, reallocs });
+    }
+
+    function drawCoesChannel(chKeys, chPlan, chAct) {
+      killChart('ch'); const c = cTheme();
+      charts['ch'] = new Chart(document.getElementById('chartCoesChannel'), {
+        type: 'bar',
+        data: { labels: chKeys.map(k => k === 'Over all' ? 'Over all (กลาง)' : k), datasets: [{ label: 'Plan (ฐาน)', data: chPlan, backgroundColor: c.planBar, borderRadius: 5 }, { label: 'Actual (ทำงานวันนี้)', data: chAct, backgroundColor: ['#2563EB', '#10B981', '#F97316', '#8B5CF6'], borderRadius: 5 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          onClick: (_, els) => { if (els.length) { const k = chKeys[els[0].index]; setChannel(selectedChannel === k ? 'ALL' : k); } },
+          plugins: { legend: { position: 'top', align: 'end', labels: { color: c.text, boxWidth: 12, font: { family: 'IBM Plex Sans Thai', size: 11 } } } },
+          scales: { x: { grid: { display: false }, ticks: { color: c.text, font: { family: 'IBM Plex Sans Thai', weight: '600' } } }, y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.muted } } }
+        }
+      });
+    }
+
+    function drawCoesProcess(stationStats) {
+      killChart('proc'); const c = cTheme();
+      charts['proc'] = new Chart(document.getElementById('chartCoesProcess'), {
+        type: 'bar',
+        data: {
+          labels: stationStats.map(s => `${s.short} (Pool ${s.pool})`),
+          datasets: [
+            { label: 'Plan ฐาน', data: stationStats.map(s => s.plan), backgroundColor: c.planBar, borderRadius: 4 },
+            { label: 'Actual วันนี้', data: stationStats.map(s => s.actual), backgroundColor: stationStats.map(s => (s.pool > 0 && s.pool <= 4) || s.pct < 85 ? '#E11D48' : s.movedIn > 0 ? '#8B5CF6' : '#0EA5E9'), borderRadius: 4 }
+          ]
+        },
+        options: {
+          indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', align: 'end', labels: { color: c.text, boxWidth: 12, font: { family: 'IBM Plex Sans Thai', size: 11 } } } },
+          scales: { x: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.muted } }, y: { grid: { display: false }, ticks: { color: c.text, font: { family: 'IBM Plex Sans Thai', size: 11, weight: '600' } } } }
+        }
+      });
+    }
+
+    function drawCoesShift(sPlan, sAct) {
+      killChart('shift'); const c = cTheme();
+      charts['shift'] = new Chart(document.getElementById('chartCoesShift'), {
+        type: 'bar',
+        data: { labels: ['กะ 1 (เช้า)', 'กะ 2 (บ่าย)', 'กะ 3 (ดึก/พิเศษ)'], datasets: [{ label: 'Plan', data: sPlan, backgroundColor: 'rgba(251, 146, 60, 0.35)', borderColor: '#FB923C', borderWidth: 1, borderRadius: 6 }, { label: 'Actual', data: sAct, backgroundColor: '#F97316', borderRadius: 6 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', align: 'end', labels: { color: c.text, boxWidth: 12, font: { family: 'IBM Plex Sans Thai', size: 11 } } } },
+          scales: { x: { grid: { display: false }, ticks: { color: c.text, font: { family: 'IBM Plex Sans Thai', weight: '600' } } }, y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.muted } } }
+        }
+      });
+    }
+
+    function drawCoesWeekly(todayPlan, todayAct, todayOT) {
+      killChart('weekly'); const c = cTheme();
+      const base = Math.max(10, todayPlan);
+      const wPlan = [base, base, base, base, base, Math.round(base * 0.72), Math.round(base * 0.35)];
+      const wAct  = [Math.round(base * 0.95), Math.round(base * 0.94), Math.round(base * 0.93), Math.round(base * 0.96), Math.round(base * 0.92), Math.round(base * 0.68), Math.round(base * 0.33)];
+      const wOT   = [30, 34, 42, 28, 48, 22, 10];
+      const dow = (new Date((publishedEntry?.date || todayISO()) + 'T00:00:00').getDay() + 6) % 7;
+      wPlan[dow] = todayPlan; wAct[dow] = todayAct; wOT[dow] = todayOT;
+      const dayLabels = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสฯ', 'ศุกร์', 'เสาร์', 'อาทิตย์'].map((d, i) => i === dow ? `${d} (วันนี้)` : d);
+
+      charts['weekly'] = new Chart(document.getElementById('chartCoesWeekly'), {
+        type: 'line',
+        data: { labels: dayLabels, datasets: [{ label: 'Plan (คน)', data: wPlan, borderColor: '#2563EB', borderDash: [5, 4], borderWidth: 2, tension: 0.3, pointRadius: 3.5, yAxisID: 'y' }, { label: 'Actual (คน)', data: wAct, borderColor: '#10B981', backgroundColor: 'rgba(16,185,129,0.14)', fill: true, borderWidth: 2.5, tension: 0.3, pointRadius: 4, yAxisID: 'y' }, { label: 'OT (ชม.)', data: wOT, type: 'bar', backgroundColor: 'rgba(245, 158, 11, 0.32)', borderColor: '#F59E0B', borderWidth: 1, borderRadius: 4, barThickness: 18, yAxisID: 'y1' }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'top', align: 'end', labels: { color: c.text, boxWidth: 12, font: { family: 'IBM Plex Sans Thai', size: 11 } } } },
+          scales: { x: { grid: { display: false }, ticks: { color: c.text, font: { family: 'IBM Plex Sans Thai', size: 11 } } }, y: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.muted } }, y1: { position: 'right', beginAtZero: true, grid: { display: false }, ticks: { color: '#F59E0B' } } }
+        }
+      });
+    }
+
+    function drawEmpMix(data) {
+      killChart('mix'); const c = cTheme();
+      const chs = ['Non-BQ', 'BQ', 'Over all', 'Online'];
+      charts['mix'] = new Chart(document.getElementById('chartEmpMix'), {
+        type: 'bar',
+        data: { labels: chs.map(x => x === 'Over all' ? 'Over all (กลาง)' : x), datasets: [{ label: 'PB Full time', data: chs.map(ch => data.filter(e => e.channel === ch && e.empType === 'Full time').length), backgroundColor: c.pbBar, borderRadius: 4 }, { label: 'SUB Full time', data: chs.map(ch => data.filter(e => e.channel === ch && e.empType === 'SUB Full time').length), backgroundColor: '#2563EB', borderRadius: 4 }, { label: 'SUB Part time', data: chs.map(ch => data.filter(e => e.channel === ch && e.empType === 'SUB Part time').length), backgroundColor: '#FB923C', borderRadius: 4 }] },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          onClick: (_, els) => { if (els.length) { const k = chs[els[0].index]; setChannel(selectedChannel === k ? 'ALL' : k); } },
+          plugins: { legend: { position: 'top', align: 'end', labels: { color: c.text, boxWidth: 10, font: { family: 'IBM Plex Sans Thai', size: 11 } } } },
+          scales: { x: { stacked: true, grid: { display: false }, ticks: { color: c.text, font: { family: 'IBM Plex Sans Thai', weight: '600' } } }, y: { stacked: true, beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.muted } } }
+        }
+      });
+    }
+
+    function drawVendor(data) {
+      killChart('vendor');
+      const counts = {};
+      data.forEach(e => { counts[e.vendor] = (counts[e.vendor] || 0) + 1; });
+      const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+      const pal = { 'PB': isDark() ? '#38BDF8' : '#0B2545', 'Sub. ฟ้า': '#0EA5E9', 'Sub. ต่างชาติ': '#8B5CF6', 'Sub. ไม่ระบุสังกัด': '#F43F5E', 'Sub. LPS': '#10B981', 'Sub. WAS': '#F59E0B' };
+      const cols = entries.map(([k]) => pal[k] || '#64748B');
+
+      charts['vendor'] = new Chart(document.getElementById('chartVendor'), {
+        type: 'doughnut',
+        data: { labels: entries.map(([k]) => k), datasets: [{ data: entries.map(([, v]) => v), backgroundColor: cols, borderWidth: 2, borderColor: isDark() ? '#0F172A' : '#FFFFFF' }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { display: false } } }
+      });
+
+      const tot = data.length || 1;
+      document.getElementById('vendorList').innerHTML = entries.map(([k, v], i) => `
+        <div class="flex items-center justify-between py-1 border-b last:border-0" style="border-color:var(--border-subtle);">
+          <div class="flex items-center gap-1.5 truncate"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${cols[i]}"></span><span class="font-medium truncate">${k}</span></div>
+          <div class="shrink-0 ml-1"><b>${v}</b> <span class="text-muted text-[10px]">(${(v / tot * 100).toFixed(0)}%)</span></div>
+        </div>
+      `).join('');
+    }
+
+    function drawDomains(data) {
+      killChart('dom'); const c = cTheme();
+      const doms = window.DBN_META.domains;
+      charts['dom'] = new Chart(document.getElementById('chartDomains'), {
+        type: 'bar',
+        data: { labels: ['D0: บริหาร', 'D1: CS/Order', 'D2: Inbound', 'D3: Outbound'], datasets: [{ data: doms.map(d => data.filter(e => e[d.key] === 1).length), backgroundColor: [c.pbBar, '#0EA5E9', '#10B981', '#2563EB'], borderRadius: 5, barThickness: 20 }] },
+        options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, grid: { color: c.grid }, ticks: { color: c.muted } }, y: { grid: { display: false }, ticks: { color: c.text, font: { family: 'IBM Plex Sans Thai', size: 11, weight: '600' } } } } }
+      });
+    }
+
+    function drawStationTiles(stationStats) {
+      document.getElementById('dpanel-stations').innerHTML = stationStats.map(s => {
+        const warn = s.isCritical;
+        const badgeCls = warn ? 'text-rose-500' : s.pct < 95 ? 'text-amber-500' : 'text-emerald-500';
+        const barCls = warn ? 'bg-rose-500' : s.pct < 95 ? 'bg-amber-400' : 'bg-emerald-500';
+        return `
+          <div class="ui-subtle rounded-xl p-3" style="${warn ? 'border-color:rgba(244,63,94,0.55);' : ''}">
+            <div class="flex items-center justify-between text-[10px] text-muted uppercase"><span>${s.group}</span><span class="font-bold ${badgeCls}">${s.plan > 0 ? s.pct + '%' : 'N/A'}</span></div>
+            <div class="font-bold text-xs mt-1 truncate">${s.name}</div>
+            <div class="mt-2 flex items-baseline justify-between"><span class="text-lg font-bold">${s.actual} <span class="text-[11px] font-normal text-muted">/ ${s.plan}</span></span><span class="text-[10px] ${s.pool > 0 && s.pool <= 4 ? 'text-rose-500 font-bold' : 'text-muted'}">Pool: ${s.pool}</span></div>
+            <div class="mt-1.5 flex gap-1 text-[9px] font-bold">${s.movedIn > 0 ? `<span class="px-1 rounded bg-emerald-500/15 text-emerald-600">+${s.movedIn} โยกเข้า</span>` : ''}${s.movedOut > 0 ? `<span class="px-1 rounded bg-amber-500/15 text-amber-600">-${s.movedOut} โยกออก</span>` : ''}</div>
+            <div class="mt-1.5 h-1.5 w-full rounded-full overflow-hidden" style="background:var(--border-card);"><div class="h-full ${barCls}" style="width:${s.plan > 0 ? Math.min(100, s.pct) : 0}%"></div></div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function drawDashReallocTable(reallocs) {
+      document.getElementById('dashReallocBody').innerHTML = reallocs.length
+        ? reallocs.map(r => `<tr><td class="py-2 px-2 font-bold">${r.name}</td><td class="py-2 px-2 text-muted">${r.vendor}</td><td class="py-2 px-2">${r.homeChannel}/${r.homeProcess}</td><td class="py-2 px-2 font-bold text-violet-600">→ ${r.todayChannel}/${r.todayProcess}</td><td class="py-2 px-2 text-center font-bold text-amber-600">${r.otHrs ? '+' + r.otHrs + ' ชม.' : '-'}</td><td class="py-2 px-2 text-muted">${r.note || '-'}</td></tr>`).join('')
+        : '<tr><td colspan="6" class="py-6 text-center text-muted">วันนี้ยังไม่มีการโยกย้ายพนักงานข้ามกระบวนการ</td></tr>';
+    }
+
+    function drawMatrixTable(data) {
+      const groups = {};
+      data.forEach(e => { const k = `${e.channel}|||${e.subChannel || e.channel}`; if (!groups[k]) groups[k] = { ch: e.channel, sub: e.subChannel || e.channel, rows: [] }; groups[k].rows.push(e); });
+      const list = Object.values(groups).sort((a, b) => b.rows.length - a.rows.length);
+      document.getElementById('matrixBody').innerHTML = list.map(g => {
+        const n = g.rows.length, pb = g.rows.filter(e => e.empType === 'Full time').length, sft = g.rows.filter(e => e.empType === 'SUB Full time').length, spt = g.rows.filter(e => e.empType === 'SUB Part time').length;
+        const subP = Math.round((sft + spt) / n * 100), l3 = g.rows.filter(e => e.level === 'L3').length, l2 = g.rows.filter(e => e.level === 'L2').length, l1 = g.rows.filter(e => e.level === 'L1').length, multi = g.rows.filter(e => window.DBN_UTILS.skillCount(e) >= 3).length;
+        return `<tr><td class="py-2 px-3 font-medium"><b>${g.ch}</b> • ${g.sub}</td><td class="py-2 px-2 text-right font-bold">${n}</td><td class="py-2 px-2 text-right">${pb}</td><td class="py-2 px-2 text-right text-blue-500">${sft}</td><td class="py-2 px-2 text-right text-orange-500 font-semibold">${spt}</td><td class="py-2 px-2 text-right font-bold ${subP >= 65 ? 'text-rose-500' : 'text-emerald-600'}">${subP}%</td><td class="py-2 px-2 text-center text-muted">${l3}/${l2}/${l1}</td><td class="py-2 px-2 text-right text-emerald-600 font-semibold">${multi} (${Math.round(multi / n * 100)}%)</td></tr>`;
+      }).join('');
+    }
+
+    function drawRosterTable(data) {
+      document.getElementById('rosterBody').innerHTML = data.map(e => {
+        const sc = window.DBN_UTILS.skillCount(e);
+        return `<tr><td class="py-2 px-2 font-mono text-[11px] ${e.id ? '' : 'text-rose-500'}">${e.id || 'ไม่มีรหัส'}</td><td class="py-2 px-2 font-semibold">${e.name}</td><td class="py-2 px-2">${e.channel}</td><td class="py-2 px-2">${e.vendor} <span class="text-muted text-[10px]">(${e.empType})</span></td><td class="py-2 px-2 font-mono">${e.level}</td><td class="py-2 px-2 text-right font-bold ${sc === 0 ? 'text-rose-500' : 'text-emerald-600'}">${sc}/8</td><td class="py-2 px-2 text-[11px] ${e.audit === 'ถูกต้อง / ตรงกัน' ? 'text-emerald-600' : 'text-amber-500 font-semibold'}">${e.audit}</td></tr>`;
+      }).join('');
+    }
+
+    function drawBriefingCard(master, meta) {
+      const flk = master.filter(e => e.p_flk === 1).length;
+      const de = master.filter(e => e.p_de === 1).length;
+      const topMoves = meta.reallocs.slice(0, 3).map(r => `• <b>${r.name}</b>: ${r.homeChannel}/${r.homeProcess} → ${r.todayChannel}/${r.todayProcess}`).join('<br/>');
+      const items = [
+        { tag: 'DAILY LIVE', col: 'bg-emerald-500/30 text-emerald-200', title: `สรุปวันที่ ${publishedEntry.date}: เข้างาน ${meta.totAct}/${meta.totPlan} (${meta.fillRate.toFixed(1)}%)`, body: `ขาด ${meta.absCnt} • ลา ${meta.leaveCnt} • สาย ${meta.lateCnt} • OT ${meta.otTotal} ชม.` },
+        { tag: 'REALLOCATION', col: 'bg-violet-500/30 text-violet-200', title: `🔄 โยกกำลังคนช่วยวันนี้ (${meta.reallocs.length} คน)`, body: topMoves || 'วันนี้ไม่มีการโยกย้ายข้ามกระบวนการ' },
+        { tag: 'BOTTLENECK', col: 'bg-rose-500/30 text-rose-200', title: `คอขวดโครงสร้าง: Forklift ${flk} คน / Data Entry ${de} คน`, body: 'ควรทำ Cross-training สำรองอย่างน้อย +2 คน และติดตามทีม Online ที่ยังไม่มี Supervisor L2' }
+      ];
+      document.getElementById('insightsFeed').innerHTML = items.map(it => `
+        <div class="p-3 rounded-xl bg-white/10 border border-white/10">
+          <div class="flex items-center gap-1.5 mb-1"><span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${it.col}">${it.tag}</span><span class="font-bold text-white">${it.title}</span></div>
+          <p class="text-blue-100/90 text-[11px]">${it.body}</p>
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // CSV EXPORTS
+    // =========================================================================
+    function exportDashboardCSV() {
+      const rows = getFilteredMaster().map(e => ({
+        ID: e.id || '(ไม่มีรหัส)', Name: e.name, Level: e.level, Position: e.pos,
+        Department: e.dept, Channel: e.channel, SubChannel: e.subChannel,
+        Vendor: e.vendor, EmploymentType: e.empType, Status: e.status,
+        SkillCount: window.DBN_UTILS.skillCount(e), Audit: e.audit
+      }));
+      window.DBN_UTILS.exportCSV(rows, 'ATC_Manpower_Master_Export.csv');
+    }
+
+    function exportDailyCSV() {
+      const dateKey = document.getElementById('appDate').value || todayISO();
+      const rows = draftRecords.map(r => ({
+        'วันที่ทำงาน': dateKey, 'กะ': isWorking(r) ? r.shift : '-', 'รหัสพนักงาน': r.id || '(ไม่มีรหัส)',
+        'รายชื่อพนักงาน': r.name, 'ตำแหน่ง': r.pos, 'ประเภทการจ้าง': r.empType, 'สังกัด': r.vendor,
+        'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess, 'สถานะเข้างาน': r.attendance,
+        'มาสาย(นาที)': r.lateMin, 'ช่องทางที่ทำวันนี้': isWorking(r) ? r.todayChannel : '-',
+        'กระบวนการที่ทำวันนี้': isWorking(r) ? r.todayProcess : '-',
+        'สถานะโยกงาน': isReallocated(r) ? 'โยกช่วยงาน' : (isWorking(r) ? 'ประจำหน้าที่หลัก' : 'ไม่มาทำงาน'),
+        'จำนวนตามแผน': 1, 'จำนวนทำงานจริง': isWorking(r) ? 1 : 0,
+        'ชั่วโมงทำงาน': r.workHrs, 'OT(ชม.)': r.otHrs, 'หมายเหตุ': r.note || ''
+      }));
+      window.DBN_UTILS.exportCSV(rows, `ATC_Daily_Tracking_${dateKey}.csv`);
+      showToast(`⬇ Export ATC_Daily_Tracking_${dateKey}.csv เรียบร้อย`);
+    }
+
+    function exportReallocCSV() {
+      const dateKey = document.getElementById('appDate').value || todayISO();
+      const list = draftRecords.filter(isReallocated);
+      if (!list.length) { showToast('⚠ วันนี้ยังไม่มีรายการโยกคน'); return; }
+      const rows = list.map(r => ({
+        'วันที่ทำงาน': dateKey, 'กะ': r.shift, 'รหัสพนักงาน': r.id || '(ไม่มีรหัส)', 'รายชื่อพนักงาน': r.name,
+        'สังกัด': r.vendor, 'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess,
+        'ช่องทางที่โยกไป': r.todayChannel, 'กระบวนการที่โยกไป': r.todayProcess, 'OT(ชม.)': r.otHrs, 'หมายเหตุ': r.note || ''
+      }));
+      window.DBN_UTILS.exportCSV(rows, `ATC_Reallocation_Log_${dateKey}.csv`);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.classList.add('hidden'), 3800);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
