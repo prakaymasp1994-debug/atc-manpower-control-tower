@@ -569,26 +569,29 @@ window.DBN_UTILS = {
             <div class="h-56"><canvas id="cOpsChannel"></canvas></div>
           </div>
 
+          <div class="lg:col-span-6 p-4 rounded-2xl bg-[#F2FAFF] border border-cyan-200/80">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-cyan-600">Sub-Channel Balance</span>
+                <h3 class="text-xs sm:text-[13px] font-bold text-cyan-950">2. Plan vs Actual ตามช่องทางย่อย</h3>
+              </div>
+              <span id="subChCountBadge" class="px-2 py-0.5 rounded-full bg-cyan-100 text-cyan-800 text-[10px] font-bold tabular">7 ช่องทางย่อย</span>
+            </div>
+            <div class="h-56"><canvas id="cOpsSubChannel"></canvas></div>
+          </div>
+
           <div class="lg:col-span-6 p-4 rounded-2xl bg-[#FFF6F8] border border-rose-100">
             <div class="flex items-center justify-between gap-2 mb-2">
               <div>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-rose-600">BOTTLENECK MONITOR</span>
-                <h3 class="text-xs sm:text-[13px] font-bold text-slate-900">2. กำลังคนตามกระบวนการ <span class="text-emerald-600">(เขียว = ปกติ</span> / <span class="text-rose-600">แดง = เสี่ยงคอขวด)</span></h3>
+                <h3 class="text-xs sm:text-[13px] font-bold text-slate-900">3. กำลังคนตามกระบวนการ <span class="text-emerald-600">(เขียว = ปกติ</span> / <span class="text-rose-600">แดง = เสี่ยงคอขวด)</span></h3>
               </div>
               <span id="bnRiskBadge" class="px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold shadow-sm">⚠ 2 จุดเสี่ยง</span>
             </div>
             <div class="h-56"><canvas id="cOpsBottleneck"></canvas></div>
           </div>
 
-          <div class="lg:col-span-5 p-4 rounded-2xl bg-[#FFFBF2] border border-amber-100">
-            <div class="mb-2">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Shift Coverage</span>
-              <h3 class="text-xs sm:text-[13px] font-bold text-amber-950">3. กำลังคนแยกตามกะ (กะ 1 / 2 / 3)</h3>
-            </div>
-            <div class="h-56"><canvas id="cOpsShift"></canvas></div>
-          </div>
-
-          <div class="lg:col-span-7 p-4 rounded-2xl bg-[#F7F5FF] border border-violet-100">
+          <div class="lg:col-span-6 p-4 rounded-2xl bg-[#F7F5FF] border border-violet-100">
             <div class="mb-2">
               <span class="text-[10px] font-bold uppercase tracking-wider text-violet-600">Weekly Attendance &amp; OT</span>
               <h3 class="text-xs sm:text-[13px] font-bold text-violet-950">4. แนวโน้มเข้างานรายสัปดาห์ &amp; ชั่วโมง OT สะสม</h3>
@@ -596,11 +599,19 @@ window.DBN_UTILS = {
             <div class="h-56"><canvas id="cOpsWeekly"></canvas></div>
           </div>
 
-          <div class="lg:col-span-12 p-4 rounded-2xl bg-gradient-to-br from-[#F2FBF8] via-white to-[#F2F7FF] border border-emerald-200/80">
+          <div class="lg:col-span-4 p-4 rounded-2xl bg-[#FFFBF2] border border-amber-100">
+            <div class="mb-2">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-amber-600">Shift Coverage</span>
+              <h3 class="text-xs sm:text-[13px] font-bold text-amber-950">5. กำลังคนแยกตามกะ (กะ 1 / 2 / 3)</h3>
+            </div>
+            <div class="h-60"><canvas id="cOpsShift"></canvas></div>
+          </div>
+
+          <div class="lg:col-span-8 p-4 rounded-2xl bg-gradient-to-br from-[#F2FBF8] via-white to-[#F2F7FF] border border-emerald-200/80">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <div>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">WEEKLY PLAN VS ACTUAL</span>
-                <h3 class="text-xs sm:text-sm font-bold text-slate-900">5. แนวโน้มรายสัปดาห์ (Plan vs Actual) สะสม — เปรียบเทียบแผนกำลังคนกับยอดเข้างานจริง 7 วัน</h3>
+                <h3 class="text-xs sm:text-sm font-bold text-slate-900">6. แนวโน้มรายสัปดาห์ (Plan vs Actual) สะสม — เปรียบเทียบแผนกำลังคนกับยอดเข้างานจริง 7 วัน</h3>
               </div>
               <span id="wkPlanActualAvg" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold tabular">เฉลี่ย 7 วัน: 93.4%</span>
             </div>
@@ -2423,7 +2434,58 @@ window.DBN_UTILS = {
           }
         });
 
-        // Chart 2: Bottleneck Monitor (Green = Normal, Red = Bottleneck Risk; Plan = FT + SUB FT)
+        // Chart 2: Plan vs Actual by Sub-Channel (ช่องทางย่อย — Plan = FT + SUB FT, Actual = ทำงานจริงทั้งหมด)
+        const getHomeSubCh = r => String(r.subChannel || r.homeChannel || 'ไม่ระบุ').trim();
+        const getTodaySubCh = r => (r.todayChannel && r.todayChannel !== r.homeChannel) ? String(r.todayChannel).trim() : getHomeSubCh(r);
+        const subChSet = new Set();
+        list.forEach(r => {
+          subChSet.add(getHomeSubCh(r));
+          if (isWorking(r)) subChSet.add(getTodaySubCh(r));
+        });
+        const subChEntries = Array.from(subChSet).map(sc => {
+          const plan = planBaseList.filter(r => getHomeSubCh(r) === sc).length;
+          const act  = working.filter(r => getTodaySubCh(r) === sc).length;
+          return { sc, plan, act };
+        }).filter(x => x.plan > 0 || x.act > 0).sort((a, b) => Math.max(b.plan, b.act) - Math.max(a.plan, a.act));
+
+        const subChBadgeEl = document.getElementById('subChCountBadge');
+        if (subChBadgeEl) subChBadgeEl.textContent = `${subChEntries.length} ช่องทางย่อย`;
+        const subChPalette = ['#06B6D4','#3B82F6','#10B981','#F97316','#8B5CF6','#EC4899','#14B8A6','#F59E0B'];
+
+        makeDashChart('cOpsSubChannel', {
+          type: 'bar',
+          data: {
+            labels: subChEntries.map(x => x.sc),
+            datasets: [
+              { label: 'แผนฐาน (Plan FT)', data: subChEntries.map(x => x.plan), backgroundColor: '#CBD5E1', borderRadius: 6 },
+              { label: 'เข้างานจริง (Actual)', data: subChEntries.map(x => x.act), backgroundColor: subChEntries.map((_, i) => subChPalette[i % subChPalette.length]), borderRadius: 6 }
+            ]
+          },
+          options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 11 } } },
+              tooltip: {
+                callbacks: {
+                  afterBody: (items) => {
+                    const pl = items.find(x => x.datasetIndex === 0)?.parsed.y || 0;
+                    const ac = items.find(x => x.datasetIndex === 1)?.parsed.y || 0;
+                    const diff = ac - pl;
+                    const r = pl ? ((ac / pl) * 100).toFixed(1) : (ac > 0 ? '100.0' : '0.0');
+                    return `เทียบแผนฐาน: ${r}% (ส่วนต่าง ${diff > 0 ? '+' : ''}${diff} คน)`;
+                  }
+                }
+              }
+            },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#E0F2FE' } },
+              x: { grid: { display: false }, ticks: { font: { family: 'Noto Sans Thai', size: 10.5 } } }
+            }
+          }
+        });
+
+        // Chart 3: Bottleneck Monitor (Green = Normal, Red = Bottleneck Risk; Plan = FT + SUB FT)
         const bnStats = CT_STATIONS.map(st => {
           const plan = planBaseList.filter(r => r.homeProcess === st.proc).length;
           const act  = working.filter(r => r.todayProcess === st.proc).length;
