@@ -216,6 +216,19 @@ window.DBN_UTILS = {
     .att-select.att-Off     { background-color: #F1F5F9; color: #475569; border-color: #CBD5E1; }
     .att-select.att-empty   { background-color: #FFFFFF; color: #94A3B8; border-color: #CBD5E1; border-style: dashed; font-weight: 500; }
 
+    /* Order vs Cap Numeric Input & Mode Pills */
+    .oc-num-input {
+      width: 68px; text-align: right; border: 1px solid #CBD5E1; border-radius: 8px;
+      padding: 4px 7px; font-weight: 700; background: #F8FAFC; font-size: 12px; color: #0F172A;
+    }
+    .oc-num-input:focus { outline: none; border-color: #0D9488; background: #FFFFFF; box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.18); }
+    .oc-mode-pill {
+      padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      border: 1px solid #CBD5E1; background: #FFFFFF; color: #475569; transition: all 0.14s ease; white-space: nowrap;
+    }
+    .oc-mode-pill:hover { border-color: #0D9488; color: #0F766E; background: #F0FDFA; }
+    .oc-mode-pill.active { background: linear-gradient(135deg, #0D9488, #0284C7); color: #FFFFFF; border-color: transparent; font-weight: 700; box-shadow: 0 2px 6px rgba(13, 148, 136, 0.28); }
+
     /* Clean Rounded Inline Controls */
     .compact-select {
       appearance: none;
@@ -346,7 +359,7 @@ window.DBN_UTILS = {
         </div>
       </div>
 
-      <!-- Center: CLEAN 2-PAGE SEGMENTED NAVIGATION (Vibrant Active Pill) -->
+      <!-- Center: CLEAN 3-PAGE SEGMENTED NAVIGATION (Vibrant Active Pill) -->
       <nav class="no-print shrink-0 flex items-center gap-1 bg-indigo-50/80 p-1 rounded-xl border border-indigo-200/70">
         <button onclick="switchMainPage('tracking')" id="nav-tracking" class="main-nav-btn active whitespace-nowrap">
           <span>📝</span>
@@ -358,6 +371,11 @@ window.DBN_UTILS = {
           <span>Dashboard</span>
           <span id="navDashLiveTag" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200/80">LIVE</span>
         </button>
+        <button onclick="switchMainPage('ordercap')" id="nav-ordercap" class="main-nav-btn whitespace-nowrap">
+          <span>📦</span>
+          <span>Order vs Cap</span>
+          <span id="navOcTag" class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-700 border border-teal-200/80">NS</span>
+        </button>
       </nav>
 
       <!-- Right: Essential Actions ONLY (Single Compact Aligned Row) -->
@@ -366,6 +384,20 @@ window.DBN_UTILS = {
         <div id="trackingDateWrap" class="flex items-center gap-1 bg-sky-50/80 border border-sky-200/90 rounded-xl px-2.5 py-1.5">
           <span class="text-sky-600">📅</span>
           <input id="appDate" type="date" onchange="onDateChange()" class="bg-transparent text-sky-950 font-bold focus:outline-none cursor-pointer" />
+        </div>
+
+        <!-- Order vs Cap-only Header Actions: Date Picker + NetSuite Sync Now + Print -->
+        <div id="headerActions-ordercap" class="hidden flex items-center gap-1.5">
+          <div class="flex items-center gap-1 bg-teal-50/90 border border-teal-200/90 rounded-xl px-2.5 py-1.5">
+            <span class="text-teal-600">📅</span>
+            <input id="ocDate" type="date" onchange="onOcDateChange()" title="เลือกวันที่ดูข้อมูล Order vs Cap" class="bg-transparent text-teal-950 font-bold focus:outline-none cursor-pointer" />
+          </div>
+          <button onclick="syncOcFromNetSuiteNow()" id="btnOcSyncNS" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold shadow-sm transition flex items-center gap-1.5 whitespace-nowrap">
+            <span>🔄</span><span>ดึง NetSuite ล่าสุด</span>
+          </button>
+          <button onclick="window.print()" class="w-8 h-8 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-600 font-medium flex items-center justify-center transition shrink-0" title="พิมพ์ / บันทึก PDF">
+            🖨
+          </button>
         </div>
 
         <!-- Dashboard-only Header Actions: Date-Range Selector (From -> To) & Print Only — No Export on Dashboard -->
@@ -467,6 +499,33 @@ window.DBN_UTILS = {
           <button onclick="switchMainPage('tracking')" class="px-2.5 py-1 rounded-xl border border-blue-200 bg-white hover:bg-blue-50 text-blue-700 font-bold whitespace-nowrap transition">
             ✎ แก้ไขข้อมูลวันนี้
           </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PINNED / FROZEN ORDER VS CAP BAR -->
+    <div id="ordercapStickyBar" class="hidden no-print border-t border-teal-100/90 bg-gradient-to-r from-[#F0FDFA]/95 via-white/95 to-[#F0F9FF]/95">
+      <div class="max-w-[1460px] mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button onclick="setOcMode('live')" id="ocMode-live" class="oc-mode-pill active">☁️ ข้อมูลจริง NetSuite</button>
+          <span class="text-[11px] text-slate-400 font-semibold ml-1 hidden sm:inline">หรือจำลอง:</span>
+          <button onclick="setOcMode('normal')" id="ocMode-normal" class="oc-mode-pill">วันปกติ</button>
+          <button onclick="setOcMode('doubleDay')" id="ocMode-doubleDay" class="oc-mode-pill">🔥 แคมเปญ 11.11</button>
+          <button onclick="setOcMode('monthEnd')" id="ocMode-monthEnd" class="oc-mode-pill">📈 พีคสิ้นเดือน</button>
+          <button onclick="setOcMode('inboundSurge')" id="ocMode-inboundSurge" class="oc-mode-pill">🚛 ตู้เข้าหนัก</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <select id="ocScope" onchange="renderOrderCapAll()" class="px-2.5 py-1 rounded-xl border border-teal-200 bg-white text-slate-700 font-bold shadow-xs cursor-pointer focus:outline-none focus:border-teal-500">
+            <option value="ALL">ขอบเขต: ทุกช่องทาง (8 กระบวนการ)</option>
+            <option value="Inbound">เฉพาะ Inbound &amp; Inventory (4)</option>
+            <option value="CS">เฉพาะ CS / Billing (1)</option>
+            <option value="Outbound">เฉพาะ Outbound Pick/QC/Pack (3)</option>
+          </select>
+          <select id="ocUnitMode" onchange="renderOrderCapAll()" class="px-2.5 py-1 rounded-xl border border-teal-200 bg-white text-slate-700 font-bold shadow-xs cursor-pointer focus:outline-none focus:border-teal-500">
+            <option value="hours">หน่วย: ชั่วโมงงาน (Man-Hours)</option>
+            <option value="units">หน่วย: ปริมาณออร์เดอร์ (Lines/Tasks)</option>
+          </select>
+          <span id="ocLiveBadge" class="px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-xs whitespace-nowrap">● รอซิงก์ข้อมูลจาก NetSuite</span>
         </div>
       </div>
     </div>
@@ -695,6 +754,147 @@ window.DBN_UTILS = {
           </table>
         </div>
       </section>
+
+    </main>
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- PAGE 3: ORDER VS CAPACITY (NETSUITE HOURLY LIVE + DAILY TRACKING HC)   -->
+  <!-- ====================================================================== -->
+  <div id="page-ordercap" class="hidden flex-1 flex flex-col">
+
+    <main class="max-w-[1460px] w-full mx-auto px-4 pt-3.5 pb-6 space-y-4 flex-1">
+
+      <!-- Live Data Source & Quick Sync Strip -->
+      <div class="ct-card px-4 py-2.5 bg-gradient-to-r from-teal-50/90 via-white to-sky-50/90 border-teal-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-[10.5px] font-bold">PB 3PL · 407 &amp; 408</span>
+          <span id="ocSourceNote" class="text-slate-700 font-medium">ฝั่งกำลังคนเชื่อมจาก Daily Tracking · ฝั่งออร์เดอร์ดึงจาก Item Fulfillment คลัง 407/408 (แยก B-Quik EDI ออก)</span>
+        </div>
+        <div class="no-print flex flex-wrap items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-teal-800 cursor-pointer select-none bg-white px-2.5 py-1 rounded-lg border border-teal-200/80">
+            <input id="ocAutoRefreshChk" type="checkbox" onchange="toggleOcAutoRefresh()" checked class="accent-teal-600 rounded" />
+            <span>รีเฟรชอัตโนมัติทุก 15 นาที</span>
+          </label>
+          <button onclick="syncOcHeadcountFromTracking(true)" class="px-2.5 py-1 rounded-lg border border-sky-200 bg-white hover:bg-sky-50 text-sky-800 font-bold transition">
+            ↺ ดึงจำนวนคนจริงจาก Daily Tracking
+          </button>
+          <button onclick="saveOcOrdersToGSheet()" id="btnOcSaveOrders" class="px-2.5 py-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold transition">
+            💾 บันทึกยอดออร์เดอร์ลงชีต
+          </button>
+        </div>
+      </div>
+
+      <!-- Similan WMS Live Status Strip (Item Fulfillment 407+408 PB 3PL, excluding B-Quik EDI) -->
+      <div id="ocSimilanStrip" class="hidden ct-card px-4 py-3 bg-gradient-to-r from-[#F8FAFF] via-white to-[#F0FDF9] border-indigo-200/80 tabular">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10.5px] font-bold">SIMILAN WMS LIVE (IF)</span>
+            <span id="ocSimTotal" class="font-extrabold text-slate-900">PB 3PL: 0 IF</span>
+            <span id="ocSimApi" class="text-slate-500 font-semibold">(ยิง API แล้ว 0 IF)</span>
+            <span id="ocSimBqTag" class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold">B-Quik EDI แยก Flow: 0 IF</span>
+          </div>
+          <div id="ocSimPills" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold"></div>
+        </div>
+      </div>
+
+      <!-- Row 1: 5 Capacity Balance KPI Cards -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5 tabular">
+        <div class="ct-card kpi-hover p-4 border-t-4 border-t-blue-600">
+          <div class="text-xs text-slate-500 font-semibold">ออร์เดอร์เข้าทั้งหมด (Incoming Load)</div>
+          <div id="ocKpiReqHrs" class="mt-2 text-2xl font-extrabold text-slate-900">0 ชม.งาน</div>
+          <div id="ocKpiReqUnits" class="mt-1.5 text-xs text-slate-500">รวม 0 Lines/Tasks ต่อวัน</div>
+        </div>
+
+        <div class="ct-card kpi-hover p-4 border-t-4 border-t-teal-600">
+          <div class="text-xs text-slate-500 font-semibold">Capacity กำลังคนปกติ (8 ชม.)</div>
+          <div id="ocKpiCapHrs" class="mt-2 text-2xl font-extrabold text-teal-700">0 ชม.คน</div>
+          <div id="ocKpiCapOT" class="mt-1.5 text-xs text-slate-500">รวม OT สูงสุด (+2 ชม.): <b>0 ชม.</b></div>
+        </div>
+
+        <div class="ct-card kpi-hover p-4 border-t-4 border-t-indigo-600">
+          <div class="flex items-center justify-between text-xs text-slate-500 font-semibold">
+            <span>Workload เฉลี่ย (Order ÷ Cap)</span>
+            <span id="ocKpiUtilTag" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">WAIT</span>
+          </div>
+          <div id="ocKpiUtilPct" class="mt-2 text-2xl font-extrabold text-indigo-700">0.0%</div>
+          <div class="mt-1.5 text-xs text-slate-500">เกณฑ์เหมาะสม: <b>80% – 95%</b></div>
+        </div>
+
+        <div class="ct-card kpi-hover p-4 border-t-4 border-t-rose-600">
+          <div class="text-xs text-slate-500 font-semibold">กระบวนการที่ล้นกำลัง (&gt;100%)</div>
+          <div id="ocKpiOverCnt" class="mt-2 text-2xl font-extrabold text-rose-600">0 / 8 จุด</div>
+          <div id="ocKpiOverTop" class="mt-1.5 text-xs text-emerald-600 font-semibold truncate">✓ ทุกกระบวนการอยู่ในเกณฑ์ปกติ</div>
+        </div>
+
+        <div class="ct-card kpi-hover p-4 border-t-4 border-t-amber-500">
+          <div class="text-xs text-slate-500 font-semibold">ส่วนต่างกำลังคนที่ต้องการ (Gap)</div>
+          <div id="ocKpiGapHC" class="mt-2 text-2xl font-extrabold text-emerald-600">+0.0 คน</div>
+          <div id="ocKpiGapNote" class="mt-1.5 text-xs text-slate-500">กำลังคนเพียงพอ ไม่ต้องเปิด OT</div>
+        </div>
+      </section>
+
+      <!-- Row 2: Main 8-Process Order vs Cap Chart + Hourly Wave Drill-Down -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="ct-card p-5 lg:col-span-7">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">1. เทียบปริมาณออร์เดอร์ที่เข้า vs. ขีดความสามารถกำลังคน แยกรายกระบวนการ</h2>
+              <p class="text-xs text-slate-500">แท่งสี = ปริมาณงานจากออร์เดอร์ | แท่งเทา = Capacity ปกติ (8 ชม.) | เส้นส้ม = % Workload (คลิกแท่งเพื่อดูรายชั่วโมงด้านขวา)</p>
+            </div>
+            <span class="text-[11px] px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 font-bold">คลิกเลือก Process ได้</span>
+          </div>
+          <div class="h-72"><canvas id="cOcProcCap"></canvas></div>
+        </div>
+
+        <div class="ct-card p-5 lg:col-span-5 flex flex-col">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div>
+              <span id="ocWaveSourceTag" class="text-[10px] font-bold uppercase tracking-wider text-teal-600">DRILL-DOWN • HOURLY WAVE (08:00–19:00)</span>
+              <h2 id="ocWaveTitle" class="text-sm font-bold text-slate-900">2. จังหวะออร์เดอร์เข้ารายชั่วโมง vs Capacity: PICK</h2>
+            </div>
+            <select id="ocWaveProcSelect" onchange="renderOcWaveChart()" class="text-xs bg-slate-50 border border-slate-300 rounded-lg px-2.5 py-1 font-bold text-slate-700 cursor-pointer"></select>
+          </div>
+          <p class="text-xs text-slate-500 mb-2.5">แสดงยอดออร์เดอร์เข้ารายชั่วโมงจาก NetSuite เทียบกับ Capacity ต่อชั่วโมงของทีม (เห็นช่วงพีครอบตัดรถทันที)</p>
+          <div class="h-56 flex-1"><canvas id="cOcWave"></canvas></div>
+          <div id="ocWaveInsight" class="mt-3 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700"></div>
+        </div>
+      </section>
+
+      <!-- Row 3: Interactive Capacity Engineering Calculator Table -->
+      <section class="ct-card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">INTERACTIVE CAPACITY MODEL (ปรับแก้ Rate หรือทดลองจัดคนได้ทันที)</span>
+            <h2 class="text-sm font-bold text-slate-900">3. ตารางคำนวณขีดความสามารถรายกระบวนการ (Order Volume ÷ Productivity Rate vs. Manpower)</h2>
+            <p class="text-xs text-slate-500">สูตร: <b>Capacity/วัน = จำนวนคน × Rate/ชม. × 8 ชม.</b> | <b>ต้องใช้จริง = ออร์เดอร์เข้า ÷ (Rate/ชม. × 8)</b> — ค่า Std. Rate ที่ปรับแก้จะถูกจดจำไว้อัตโนมัติ</p>
+          </div>
+          <button onclick="resetOcRates()" class="no-print px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 transition">↺ คืนค่า Rate มาตรฐาน</button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse tabular">
+            <thead>
+              <tr class="bg-slate-50 border-y border-slate-200 text-slate-600 font-bold">
+                <th class="py-2.5 px-3">กระบวนการ (Process)</th>
+                <th class="py-2.5 px-2 text-center bg-blue-50/60 text-blue-800" title="จำนวนคน Active ใน Master Data ที่ทำกระบวนการนี้ได้">Pool จริง<br/>(Master)</th>
+                <th class="py-2.5 px-2 text-center">จัดลงวันนี้<br/>(คน) ✎</th>
+                <th class="py-2.5 px-2 text-center">Std. Rate<br/>(หน่วย/คน/ชม.) ✎</th>
+                <th class="py-2.5 px-2 text-right">Capacity ปกติ<br/>(8 ชม.)</th>
+                <th class="py-2.5 px-2 text-center">ออร์เดอร์เข้า<br/>(หน่วย/วัน) ✎</th>
+                <th class="py-2.5 px-3 w-40">% Workload<br/>(Order ÷ Cap)</th>
+                <th class="py-2.5 px-2 text-right">ต้องใช้จริง<br/>(Req. HC)</th>
+                <th class="py-2.5 px-2 text-right">ส่วนต่าง<br/>(Gap คน)</th>
+                <th class="py-2.5 px-2 text-center">สถานะ &amp; คำแนะนำ</th>
+              </tr>
+            </thead>
+            <tbody id="ocTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Row 4: Channel-Level Order vs Capacity Summary (BQ / Non-BQ / Online) -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="ocChannelCards"></section>
 
     </main>
   </div>
@@ -1470,12 +1670,16 @@ window.DBN_UTILS = {
       activeMainPage = page;
       document.getElementById('page-dashboard').classList.toggle('hidden', page !== 'dashboard');
       document.getElementById('page-tracking').classList.toggle('hidden', page !== 'tracking');
+      document.getElementById('page-ordercap').classList.toggle('hidden', page !== 'ordercap');
       document.getElementById('nav-dashboard').classList.toggle('active', page === 'dashboard');
       document.getElementById('nav-tracking').classList.toggle('active', page === 'tracking');
-      document.getElementById('trackingDateWrap').classList.toggle('hidden', page === 'dashboard');
+      document.getElementById('nav-ordercap').classList.toggle('active', page === 'ordercap');
+      document.getElementById('trackingDateWrap').classList.toggle('hidden', page !== 'tracking');
       document.getElementById('headerActions-dashboard').classList.toggle('hidden', page !== 'dashboard');
       document.getElementById('headerActions-tracking').classList.toggle('hidden', page !== 'tracking');
+      document.getElementById('headerActions-ordercap').classList.toggle('hidden', page !== 'ordercap');
       document.getElementById('dashStickyBar').classList.toggle('hidden', page !== 'dashboard');
+      document.getElementById('ordercapStickyBar').classList.toggle('hidden', page !== 'ordercap');
 
       if (page === 'dashboard') {
         const sEl = document.getElementById('dashStartDate');
@@ -1485,6 +1689,16 @@ window.DBN_UTILS = {
         if (eEl && !eEl.value) eEl.value = sEl ? sEl.value : cur;
         updateDashPresetButtons();
         setTimeout(() => renderDashboard(), 20);
+      } else if (page === 'ordercap') {
+        const ocEl = document.getElementById('ocDate');
+        if (ocEl && !ocEl.value) ocEl.value = document.getElementById('appDate').value || todayISO();
+        if (!ocManualHcOverride) syncOcHeadcountFromTracking(false);
+        setTimeout(() => {
+          renderOrderCapAll();
+          if (ocMode === 'live' && gsConfig.url && gsConfig.key) {
+            fetchOcOrdersFromGSheet(false);
+          }
+        }, 20);
       } else {
         renderTrackingAll();
       }
@@ -1528,6 +1742,7 @@ window.DBN_UTILS = {
       });
 
       onDateChange();
+      initOcRows();
       if (gsConfig.autoSyncLoad && gsConfig.url && gsConfig.key) {
         syncMasterFromGSheet(true);
       }
@@ -1607,19 +1822,24 @@ window.DBN_UTILS = {
         document.getElementById('headerSavedHint').textContent = `ข้อมูลวันที่ ${dateKey} · Auto-Sync กับ Dashboard เมื่อกดบันทึก`;
       }
 
-      // ซิงก์ช่วงวันที่เริ่มต้นของหน้า Dashboard ให้ตรงกับวันที่ HR เลือกใน Daily Tracking (ผู้ใช้สามารถปรับช่วงวันเองในหน้า Dashboard ได้อิสระ)
+      // ซิงก์ช่วงวันที่เริ่มต้นของหน้า Dashboard และ Order vs Cap ให้ตรงกับวันที่ HR เลือกใน Daily Tracking
       const dsEl = document.getElementById('dashStartDate');
       const deEl = document.getElementById('dashEndDate');
+      const ocEl = document.getElementById('ocDate');
       if (dsEl) dsEl.value = dateKey;
       if (deEl) deEl.value = dateKey;
+      if (ocEl) ocEl.value = dateKey;
       dashPresetMode = (dateKey === todayISO()) ? 'today' : 'custom';
       updateDashPresetButtons();
+      ocManualHcOverride = false;
+      syncOcHeadcountFromTracking(false);
 
       setDirty(false);
       updateWorkflowBadge();
       updateBulkBar();
       renderTrackingAll();
       renderDashboard();
+      if (activeMainPage === 'ordercap') renderOrderCapAll();
     }
 
     // =========================================================================
@@ -1650,6 +1870,8 @@ window.DBN_UTILS = {
       document.getElementById('lastSavedLabel').textContent = msg;
       document.getElementById('headerSavedHint').textContent = `✓ บันทึกล่าสุด ${dateKey} เวลา ${now}`;
       renderDashboard();
+      if (!ocManualHcOverride) syncOcHeadcountFromTracking(false);
+      if (activeMainPage === 'ordercap') renderOrderCapAll();
 
       // Auto-push Daily Tracking back to Google Sheet (Daily_Tracking tab) when connected & enabled
       if (gsConfig.url && gsConfig.autoPushSave) {
@@ -3770,6 +3992,595 @@ window.DBN_UTILS = {
       onDateChange();
       appendGSLog('↺ รีเซ็ตกลับไปใช้ฐานข้อมูลเดิมในแอปเรียบร้อย');
       showToast('↺ กลับไปใช้ฐานข้อมูลเดิมในแอปแล้ว');
+    }
+
+    // =========================================================================
+    // PAGE 3: ORDER VS CAPACITY ENGINE (LIVE NETSUITE + DAILY TRACKING HC)
+    // =========================================================================
+    const OC_RATES_KEY = 'DBN_OC_RATES_V1';
+    const OC_WAVE_HOURS = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00'];
+    const OC_WAVE_PROFILES = {
+      Inbound:  [0.14, 0.16, 0.15, 0.12, 0.04, 0.13, 0.11, 0.08, 0.04, 0.02, 0.01, 0.00],
+      CS:       [0.10, 0.15, 0.16, 0.12, 0.04, 0.12, 0.14, 0.10, 0.05, 0.02, 0.00, 0.00],
+      Outbound: [0.05, 0.09, 0.13, 0.11, 0.04, 0.12, 0.15, 0.13, 0.09, 0.05, 0.03, 0.01]
+    };
+    const OC_DEFAULT_DEFS = [
+      { id: 'rcv', proc: 'Receiving Checker',    skill: 'p_rcv', name: '1. Receiving Checker',     short: 'Receipt',    group: 'Inbound',  unit: 'Lines',   defRate: 12, simOrders: 510 },
+      { id: 'put', proc: 'Receiving Putaway',    skill: 'p_put', name: '2. Receiving Putaway',     short: 'Putaway',    group: 'Inbound',  unit: 'Lines',   defRate: 11, simOrders: 495 },
+      { id: 'de',  proc: 'Receiving Data Entry', skill: 'p_de',  name: '3. Receiving Data Entry',  short: 'Data Entry', group: 'Inbound',  unit: 'GR Docs', defRate: 15, simOrders: 460 },
+      { id: 'flk', proc: 'Forklift / Replenish', skill: 'p_flk', name: '4. Forklift / Replenish',  short: 'Forklift',   group: 'Inbound',  unit: 'Pallets', defRate: 6,  simOrders: 108 },
+      { id: 'cs',  proc: 'CS / Billing',         skill: 'p_cs',  name: '5. CS / Billing',          short: 'CS/Billing', group: 'CS',       unit: 'Orders',  defRate: 18, simOrders: 910 },
+      { id: 'pck', proc: 'PICK',                 skill: 'p_pck', name: '6. PICK (BQ/NBQ/Online)',  short: 'PICK',       group: 'Outbound', unit: 'Lines',   defRate: 14, simOrders: 2620 },
+      { id: 'qc',  proc: 'QC',                   skill: 'p_qc',  name: '7. QC (ตรวจสอบคุณภาพ)',     short: 'QC',         group: 'Outbound', unit: 'Lines',   defRate: 21, simOrders: 2560 },
+      { id: 'pak', proc: 'PACK',                 skill: 'p_pak', name: '8. PACK & Dispatch',       short: 'PACK',       group: 'Outbound', unit: 'Boxes',   defRate: 16, simOrders: 2480 }
+    ];
+    const OC_PRESETS = {
+      normal:       { label: 'จำลอง: วันปกติ',      mult: { rcv: 1.00, put: 1.00, de: 1.00, flk: 1.00, cs: 1.00, pck: 1.00, qc: 1.00, pak: 1.00 }, chMult: { BQ: 0.94, 'Non-BQ': 0.98, Online: 0.92 } },
+      doubleDay:    { label: 'จำลอง: แคมเปญ 11.11', mult: { rcv: 1.05, put: 1.05, de: 1.05, flk: 1.25, cs: 1.35, pck: 1.32, qc: 1.28, pak: 1.38 }, chMult: { BQ: 1.02, 'Non-BQ': 1.15, Online: 1.90 } },
+      monthEnd:     { label: 'จำลอง: พีคสิ้นเดือน',   mult: { rcv: 1.15, put: 1.15, de: 1.20, flk: 1.35, cs: 1.25, pck: 1.35, qc: 1.30, pak: 1.32 }, chMult: { BQ: 1.32, 'Non-BQ': 1.38, Online: 1.18 } },
+      inboundSurge: { label: 'จำลอง: ตู้เข้าหนัก',   mult: { rcv: 1.55, put: 1.60, de: 1.50, flk: 1.65, cs: 0.95, pck: 0.90, qc: 0.88, pak: 0.86 }, chMult: { BQ: 0.88, 'Non-BQ': 0.92, Online: 0.85 } }
+    };
+
+    let ocMode = 'live';
+    let ocSelectedWaveProc = 'pck';
+    let ocManualHcOverride = false;
+    let ocHcSourceLabel = 'แผนฐาน (FT+SUB FT)';
+    let ocLiveOrderData = null; // { date, hasData, source, lastSyncedAt, totals, hourlyByProc, byChannel }
+    let ocAutoRefreshTimer = null;
+    let ocRows = [];
+
+    function loadSavedOcRates() {
+      try { return JSON.parse(localStorage.getItem(OC_RATES_KEY) || '{}'); }
+      catch (e) { return {}; }
+    }
+
+    function saveOcRates(map) {
+      try { localStorage.setItem(OC_RATES_KEY, JSON.stringify(map)); } catch (e) {}
+    }
+
+    function initOcRows() {
+      const savedRates = loadSavedOcRates();
+      const activeEmp = (window.DBN_EMPLOYEES || []).filter(e => e.status === 'Active');
+      ocRows = OC_DEFAULT_DEFS.map(d => ({
+        id: d.id,
+        proc: d.proc,
+        name: d.name,
+        short: d.short,
+        group: d.group,
+        unit: d.unit,
+        pool: activeEmp.filter(e => e[d.skill] === 1).length,
+        hc: 0,
+        rate: Number(savedRates[d.id]) > 0 ? Number(savedRates[d.id]) : d.defRate,
+        orders: 0
+      }));
+      syncOcHeadcountFromTracking(false);
+      populateOcWaveSelect();
+      toggleOcAutoRefresh();
+    }
+
+    function getOcRecordsForDate(dateKey) {
+      const store = getStore();
+      if (publishedEntry && publishedEntry.date === dateKey && Array.isArray(publishedEntry.records)) {
+        return publishedEntry.records;
+      }
+      if (store[dateKey] && Array.isArray(store[dateKey].records)) {
+        return syncEmpTypesFromMaster(store[dateKey].records);
+      }
+      return buildDefaultRecords(false);
+    }
+
+    function syncOcHeadcountFromTracking(showNotice) {
+      if (!ocRows.length) return;
+      const dateKey = document.getElementById('ocDate')?.value || document.getElementById('appDate')?.value || todayISO();
+      const recs = getOcRecordsForDate(dateKey);
+      const activeEmp = (window.DBN_EMPLOYEES || []).filter(e => e.status === 'Active');
+      const working = recs.filter(isWorking);
+      const useActual = working.length > 0;
+      ocHcSourceLabel = useActual ? `เข้างานจริง Daily Tracking (${working.length} คน)` : `แผนฐาน FT+SUB FT (ยังไม่กรอกเข้างานวันนี้)`;
+      ocManualHcOverride = false;
+
+      ocRows.forEach(r => {
+        const def = OC_DEFAULT_DEFS.find(d => d.id === r.id);
+        if (def) r.pool = activeEmp.filter(e => e[def.skill] === 1).length;
+        if (useActual) {
+          r.hc = working.filter(x => x.todayProcess === r.proc).length;
+        } else {
+          r.hc = recs.filter(x => isPlanBase(x) && x.homeProcess === r.proc).length;
+        }
+      });
+
+      if (showNotice) {
+        renderOrderCapAll();
+        showToast(`↺ ซิงก์จำนวนคนจาก Daily Tracking (${dateKey}) แล้ว — ${ocHcSourceLabel}`);
+      }
+    }
+
+    function populateOcWaveSelect() {
+      const sel = document.getElementById('ocWaveProcSelect');
+      if (!sel) return;
+      sel.innerHTML = ocRows.map(r => `<option value="${r.id}" ${r.id === ocSelectedWaveProc ? 'selected' : ''}>${r.name}</option>`).join('');
+    }
+
+    function setOcMode(mode) {
+      ocMode = mode;
+      ['live','normal','doubleDay','monthEnd','inboundSurge'].forEach(k => {
+        const btn = document.getElementById('ocMode-' + k);
+        if (btn) btn.classList.toggle('active', k === mode);
+      });
+      if (mode === 'live') {
+        applyOcLiveTotalsToRows();
+        if (gsConfig.url && gsConfig.key) fetchOcOrdersFromGSheet(false);
+      } else {
+        const mult = OC_PRESETS[mode].mult;
+        ocRows.forEach(r => {
+          const def = OC_DEFAULT_DEFS.find(d => d.id === r.id);
+          r.orders = def ? Math.round(def.simOrders * (mult[r.id] || 1)) : 0;
+        });
+      }
+      renderOrderCapAll();
+    }
+
+    function applyOcLiveTotalsToRows() {
+      const t = (ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.totals) ? ocLiveOrderData.totals : null;
+      ocRows.forEach(r => {
+        r.orders = t ? (Number(t[r.id]) || 0) : 0;
+      });
+    }
+
+    function onOcDateChange() {
+      ocManualHcOverride = false;
+      syncOcHeadcountFromTracking(false);
+      if (ocMode === 'live') {
+        ocLiveOrderData = null;
+        applyOcLiveTotalsToRows();
+        renderOrderCapAll();
+        if (gsConfig.url && gsConfig.key) fetchOcOrdersFromGSheet(false);
+      } else {
+        renderOrderCapAll();
+      }
+    }
+
+    function updateOcField(id, field, val) {
+      const r = ocRows.find(x => x.id === id);
+      if (!r) return;
+      const num = Math.max(0, Number(val) || 0);
+      r[field] = num;
+      if (field === 'hc') ocManualHcOverride = true;
+      if (field === 'rate' && num > 0) {
+        const rates = loadSavedOcRates();
+        rates[id] = num;
+        saveOcRates(rates);
+      }
+      renderOrderCapAll();
+    }
+
+    function resetOcRates() {
+      saveOcRates({});
+      ocRows.forEach(r => {
+        const def = OC_DEFAULT_DEFS.find(d => d.id === r.id);
+        if (def) r.rate = def.defRate;
+      });
+      renderOrderCapAll();
+      showToast('↺ คืนค่า Std. Rate มาตรฐานเรียบร้อย');
+    }
+
+    function computeOcRow(r) {
+      const capDay = r.hc * r.rate * 8;
+      const capOT = r.hc * r.rate * 10;
+      const reqHrs = r.rate > 0 ? r.orders / r.rate : 0;
+      const capHrs = r.hc * 8;
+      const util = capDay > 0 ? (r.orders / capDay) * 100 : (r.orders > 0 ? 999 : 0);
+      const reqHC = r.rate > 0 ? r.orders / (r.rate * 8) : 0;
+      const gapHC = r.hc - reqHC;
+      const otHrsNeed = Math.max(0, reqHrs - capHrs);
+      return { ...r, capDay, capOT, reqHrs, capHrs, util, reqHC, gapHC, otHrsNeed };
+    }
+
+    function renderOrderCapAll() {
+      if (!ocRows.length) initOcRows();
+      const scope = document.getElementById('ocScope')?.value || 'ALL';
+      const unitMode = document.getElementById('ocUnitMode')?.value || 'hours';
+      const computedAll = ocRows.map(computeOcRow);
+      const visible = scope === 'ALL' ? computedAll : computedAll.filter(r => r.group === scope);
+
+      // Update Live Status Badge & Note
+      const badgeEl = document.getElementById('ocLiveBadge');
+      const noteEl = document.getElementById('ocSourceNote');
+      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      if (badgeEl) {
+        if (ocMode !== 'live') {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-indigo-600 text-white font-bold shadow-xs whitespace-nowrap';
+          badgeEl.textContent = `🧪 ${OC_PRESETS[ocMode]?.label || 'โหมดจำลอง'}`;
+        } else if (ocLiveOrderData && ocLiveOrderData.hasData) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold shadow-xs whitespace-nowrap';
+          badgeEl.textContent = `🟢 ${ocLiveOrderData.source || 'NetSuite'} (${ocLiveOrderData.lastSyncedAt || dateKey})`;
+        } else if (gsConfig.url) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-xs whitespace-nowrap';
+          badgeEl.textContent = `⚠ ยังไม่พบยอดออร์เดอร์วันที่ ${dateKey} ในชีต Order_Hourly`;
+        } else {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-slate-600 text-white font-bold shadow-xs whitespace-nowrap';
+          badgeEl.textContent = '● ยังไม่ได้เชื่อม Google Sheet (กดจำลอง หรือกรอกมือได้)';
+        }
+      }
+      if (noteEl) {
+        noteEl.textContent = `กำลังคน: ${ocManualHcOverride ? 'ปรับแก้เองชั่วคราว (Manual)' : ocHcSourceLabel} · ฐานออร์เดอร์: IF คลัง 407/408 (แยก B-Quik EDI ออก) · วันที่ ${dateKey}`;
+      }
+
+      // Similan WMS Live Progress Strip
+      const simStrip = document.getElementById('ocSimilanStrip');
+      if (simStrip) {
+        const sim = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.similanPB) ? ocLiveOrderData.similanPB : null;
+        const bqGrp = (ocLiveOrderData && ocLiveOrderData.groups && ocLiveOrderData.groups.BQUIK_EDI) ? ocLiveOrderData.groups.BQUIK_EDI : null;
+        if (sim) {
+          simStrip.classList.remove('hidden');
+          const donePct = sim.totalIf ? ((sim.packed / sim.totalIf) * 100).toFixed(1) : '0.0';
+          document.getElementById('ocSimTotal').textContent = `PB 3PL (407+408): ${sim.totalIf.toLocaleString()} IF`;
+          document.getElementById('ocSimApi').textContent = `(ยิง API เข้า Similan ${sim.apiSentIf.toLocaleString()} IF)`;
+          document.getElementById('ocSimBqTag').textContent = `B-Quik EDI แยก Flow: ${(bqGrp ? bqGrp.totalIf : 0).toLocaleString()} IF (ไม่ปนในกราฟ PB)`;
+          document.getElementById('ocSimPills').innerHTML = `
+            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">⏳ รอหยิบ ${sim.waiting.toLocaleString()}</span>
+            <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">📦 กำลังหยิบ ${sim.picking.toLocaleString()}</span>
+            <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800">✓ หยิบครบ ${sim.picked.toLocaleString()}</span>
+            <span class="px-2 py-0.5 rounded-full bg-violet-100 text-violet-800">🎁 กำลังแพ็ค ${sim.packing.toLocaleString()}</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white">✅ แพ็คเสร็จ ${sim.packed.toLocaleString()} (${donePct}%)</span>
+          `;
+        } else {
+          simStrip.classList.add('hidden');
+        }
+      }
+
+      // 5 KPI Cards
+      const totReqHrs = visible.reduce((s, r) => s + r.reqHrs, 0);
+      const totCapHrs = visible.reduce((s, r) => s + r.capHrs, 0);
+      const totOrders = visible.reduce((s, r) => s + r.orders, 0);
+      const avgUtil = totCapHrs > 0 ? (totReqHrs / totCapHrs) * 100 : 0;
+      const overList = visible.filter(r => r.util > 100).sort((a, b) => b.util - a.util);
+      const totalGapHC = visible.reduce((s, r) => s + r.gapHC, 0);
+      const totalOTNeed = visible.reduce((s, r) => s + r.otHrsNeed, 0);
+
+      document.getElementById('ocKpiReqHrs').textContent = `${Math.round(totReqHrs).toLocaleString()} ชม.งาน`;
+      document.getElementById('ocKpiReqUnits').textContent = `รวม ${totOrders.toLocaleString()} Lines/Tasks ต่อวัน`;
+      document.getElementById('ocKpiCapHrs').textContent = `${Math.round(totCapHrs).toLocaleString()} ชม.คน`;
+      document.getElementById('ocKpiCapOT').innerHTML = `รวม OT สูงสุด (+2 ชม.): <b>${Math.round(totCapHrs * 1.25).toLocaleString()} ชม.</b>`;
+
+      document.getElementById('ocKpiUtilPct').textContent = `${avgUtil.toFixed(1)}%`;
+      const tagEl = document.getElementById('ocKpiUtilTag');
+      if (totOrders === 0) { tagEl.textContent = 'NO ORDERS'; tagEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600'; }
+      else if (avgUtil > 102) { tagEl.textContent = 'OVERLOAD'; tagEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700'; }
+      else if (avgUtil >= 95) { tagEl.textContent = 'TIGHT'; tagEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800'; }
+      else if (avgUtil >= 78) { tagEl.textContent = 'OPTIMAL'; tagEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700'; }
+      else { tagEl.textContent = 'UNDERLOAD'; tagEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-700'; }
+
+      document.getElementById('ocKpiOverCnt').textContent = `${overList.length} / ${visible.length} จุด`;
+      const topEl = document.getElementById('ocKpiOverTop');
+      topEl.textContent = overList.length
+        ? `หนักสุด: ${overList[0].short} (${overList[0].util > 500 ? '>500' : overList[0].util.toFixed(0)}%)`
+        : '✓ ทุกกระบวนการอยู่ในเกณฑ์ปกติ';
+      topEl.className = overList.length ? 'mt-1.5 text-xs text-rose-600 font-semibold truncate' : 'mt-1.5 text-xs text-emerald-600 font-semibold';
+
+      const gapEl = document.getElementById('ocKpiGapHC');
+      gapEl.textContent = `${totalGapHC >= 0 ? '+' : ''}${totalGapHC.toFixed(1)} คน`;
+      gapEl.className = totalGapHC < 0 ? 'mt-2 text-2xl font-extrabold text-rose-600' : 'mt-2 text-2xl font-extrabold text-emerald-600';
+      document.getElementById('ocKpiGapNote').textContent = totalOTNeed > 0
+        ? `จุดที่ล้นต้องใช้ OT รวม ~${Math.round(totalOTNeed)} ชม. (หรือโยกคนช่วย)`
+        : 'กำลังคนเพียงพอ ไม่จำเป็นต้องเปิด OT';
+
+      renderOcTable(visible);
+      renderOcChannelCards();
+      const ocPageEl = document.getElementById('page-ordercap');
+      if (ocPageEl && !ocPageEl.classList.contains('hidden')) {
+        renderOcMainChart(visible, unitMode);
+        renderOcWaveChart();
+      }
+    }
+
+    function renderOcMainChart(visible, unitMode) {
+      const labels = visible.map(r => r.short);
+      const demandData = visible.map(r => unitMode === 'hours' ? +r.reqHrs.toFixed(1) : r.orders);
+      const capData = visible.map(r => unitMode === 'hours' ? r.capHrs : r.capDay);
+      const capOTData = visible.map(r => unitMode === 'hours' ? +(r.capHrs * 1.25).toFixed(1) : r.capOT);
+      const utilData = visible.map(r => Math.min(300, +r.util.toFixed(1)));
+
+      makeDashChart('cOcProcCap', {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: unitMode === 'hours' ? 'Capacity ปกติ (ชม.คน)' : 'Capacity ปกติ (หน่วย)', data: capData, backgroundColor: '#CBD5E1', borderRadius: 6, yAxisID: 'y' },
+            { label: unitMode === 'hours' ? 'Order Demand (ชม.งาน)' : 'ออร์เดอร์เข้า (หน่วย)', data: demandData, backgroundColor: visible.map(r => r.util > 105 ? '#E11D48' : r.util > 95 ? '#F59E0B' : '#0D9488'), borderRadius: 6, yAxisID: 'y' },
+            { label: 'Max Cap + OT 2 ชม.', data: capOTData, type: 'line', borderColor: '#64748B', borderDash: [4, 4], borderWidth: 1.5, pointRadius: 2, yAxisID: 'y' },
+            { label: '% Workload (Order ÷ Cap)', data: utilData, type: 'line', borderColor: '#EA580C', backgroundColor: '#EA580C', borderWidth: 2.5, tension: 0.25, pointRadius: 4, yAxisID: 'y1' }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          onClick: (_, els) => {
+            if (els.length && visible[els[0].index]) {
+              ocSelectedWaveProc = visible[els[0].index].id;
+              const sel = document.getElementById('ocWaveProcSelect');
+              if (sel) sel.value = ocSelectedWaveProc;
+              renderOcWaveChart();
+            }
+          },
+          plugins: { legend: { position: 'top', labels: { font: { family: 'Noto Sans Thai', size: 11 }, boxWidth: 12 } }, tooltip: { mode: 'index', intersect: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { family: 'Noto Sans Thai', weight: '700', size: 11 } } },
+            y: { beginAtZero: true, grid: { color: '#F1F5F9' }, title: { display: true, text: unitMode === 'hours' ? 'ชั่วโมง (Man-Hours)' : 'จำนวนหน่วย (Lines/Tasks)', font: { family: 'Noto Sans Thai', size: 11 } } },
+            y1: { position: 'right', beginAtZero: true, suggestedMax: 140, grid: { display: false }, ticks: { callback: v => v + '%', color: '#EA580C' }, title: { display: true, text: '% Workload', color: '#EA580C', font: { family: 'Noto Sans Thai', size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function renderOcWaveChart() {
+      const selEl = document.getElementById('ocWaveProcSelect');
+      if (selEl && selEl.value) ocSelectedWaveProc = selEl.value;
+      const rawRow = ocRows.find(x => x.id === ocSelectedWaveProc) || ocRows[5] || ocRows[0];
+      if (!rawRow) return;
+      const r = computeOcRow(rawRow);
+      document.getElementById('ocWaveTitle').textContent = `2. จังหวะออร์เดอร์เข้ารายชั่วโมง vs Capacity: ${r.short}`;
+
+      const hasRealHourly = ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.hourlyByProc && Array.isArray(ocLiveOrderData.hourlyByProc[r.id]);
+      const realArr = hasRealHourly ? ocLiveOrderData.hourlyByProc[r.id].map(v => Number(v) || 0) : null;
+      const realSum = realArr ? realArr.reduce((a, b) => a + b, 0) : 0;
+      const useRealHourly = hasRealHourly && realSum === r.orders;
+
+      const srcTagEl = document.getElementById('ocWaveSourceTag');
+      if (srcTagEl) {
+        srcTagEl.textContent = useRealHourly
+          ? 'DRILL-DOWN • ข้อมูลจริงรายชั่วโมงจาก NETSUITE (08:00–19:00)'
+          : 'DRILL-DOWN • โปรไฟล์รายชั่วโมงประมาณการ (08:00–19:00)';
+      }
+
+      const weights = OC_WAVE_PROFILES[r.group] || OC_WAVE_PROFILES.Outbound;
+      const hourlyOrders = useRealHourly ? realArr : weights.map(w => Math.round(r.orders * w));
+      const hourlyCap = OC_WAVE_HOURS.map((_, idx) => {
+        if (idx === 4) return Math.round(r.hc * r.rate * 0.35);
+        if (idx >= 9) return Math.round(r.hc * r.rate * 0.60);
+        return r.hc * r.rate;
+      });
+
+      const maxVal = Math.max(...hourlyOrders);
+      const peakIdx = hourlyOrders.indexOf(maxVal);
+      const overloadHrs = hourlyOrders.filter((o, i) => o > hourlyCap[i]).length;
+
+      document.getElementById('ocWaveInsight').innerHTML = maxVal > 0 ? `
+        <div class="flex flex-wrap justify-between gap-2">
+          <span><b>Peak สูงสุดเวลา ${OC_WAVE_HOURS[peakIdx]}:</b> ${maxVal.toLocaleString()} ${r.unit}/ชม. (Cap ปกติ ${(r.hc * r.rate).toLocaleString()}/ชม.)</span>
+          <span class="${overloadHrs > 0 ? 'text-rose-600 font-bold' : 'text-emerald-700 font-bold'}">
+            ${overloadHrs > 0 ? `⚠ ล้นขีดความสามารถ ${overloadHrs} ช่วงชั่วโมง` : '✓ รองรับได้ตลอดวัน'}
+          </span>
+        </div>
+      ` : `<div class="text-slate-500">ยังไม่มีปริมาณออร์เดอร์ในกระบวนการ ${r.short} สำหรับวันนี้ (กด "🔄 ดึง NetSuite ล่าสุด" หรือเลือกโหมดจำลองด้านบนได้)</div>`;
+
+      makeDashChart('cOcWave', {
+        type: 'bar',
+        data: {
+          labels: OC_WAVE_HOURS,
+          datasets: [
+            { label: `ออร์เดอร์เข้า (${r.unit}/ชม.)`, data: hourlyOrders, backgroundColor: hourlyOrders.map((v, i) => v > hourlyCap[i] ? 'rgba(225,29,72,0.85)' : 'rgba(13,148,136,0.82)'), borderRadius: 4 },
+            { label: `Capacity ทีม (${r.hc} คน)`, data: hourlyCap, type: 'line', borderColor: '#0B2545', borderWidth: 2, borderDash: [5, 3], stepped: true, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          plugins: { legend: { position: 'bottom', labels: { font: { family: 'Noto Sans Thai', size: 11 }, boxWidth: 12 } } },
+          scales: { x: { grid: { display: false }, ticks: { font: { size: 10 } } }, y: { beginAtZero: true, grid: { color: '#F1F5F9' } } }
+        }
+      });
+    }
+
+    function renderOcTable(visible) {
+      document.getElementById('ocTableBody').innerHTML = visible.map(r => {
+        const overPool = r.hc > r.pool && r.pool > 0;
+        const barColor = r.util > 105 ? 'bg-rose-600' : r.util > 95 ? 'bg-amber-500' : r.util >= 75 ? 'bg-emerald-500' : 'bg-sky-500';
+        const statusHtml = r.orders === 0
+          ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold">รอออร์เดอร์</span>`
+          : r.util > 105
+            ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold">ล้น (+OT ${Math.round(r.otHrsNeed)} ชม.)</span>`
+            : r.util > 95
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">ตึงตัว (เฝ้าระวัง)</span>`
+              : r.util >= 75
+                ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">เหมาะสม</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 font-bold">คนเหลือ (โยกช่วยได้)</span>`;
+
+        return `
+          <tr class="hover:bg-teal-50/35 transition ${r.id === ocSelectedWaveProc ? 'bg-teal-50/45' : ''}">
+            <td class="py-2.5 px-3 cursor-pointer" onclick="ocSelectedWaveProc='${r.id}';document.getElementById('ocWaveProcSelect').value='${r.id}';renderOcWaveChart();">
+              <div class="font-bold text-slate-900">${r.name}</div>
+              <div class="text-[10px] text-slate-400">${r.group} • หน่วย: ${r.unit}</div>
+            </td>
+            <td class="py-2.5 px-2 text-center bg-blue-50/30 font-bold ${r.pool <= 4 ? 'text-rose-600' : 'text-blue-800'}">${r.pool}</td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="0" max="86" value="${r.hc}" onchange="updateOcField('${r.id}','hc',this.value)" class="oc-num-input ${overPool ? 'border-rose-500 text-rose-700 bg-rose-50' : ''}" />
+              ${overPool ? `<div class="text-[9px] text-rose-600 font-bold">เกิน Pool!</div>` : ''}
+            </td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="1" max="500" value="${r.rate}" onchange="updateOcField('${r.id}','rate',this.value)" class="oc-num-input" />
+            </td>
+            <td class="py-2.5 px-2 text-right font-semibold text-slate-700">${r.capDay.toLocaleString()}</td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="0" max="999999" step="10" value="${r.orders}" onchange="updateOcField('${r.id}','orders',this.value)" class="oc-num-input w-20" />
+            </td>
+            <td class="py-2.5 px-3">
+              <div class="flex items-center justify-between text-[11px] font-bold mb-1">
+                <span class="${r.util > 105 ? 'text-rose-600' : r.util > 95 ? 'text-amber-600' : 'text-slate-800'}">${r.util > 500 ? '>500' : r.util.toFixed(1)}%</span>
+                <span class="text-slate-400 font-normal">${Math.round(r.reqHrs)}/${r.capHrs} ชม.</span>
+              </div>
+              <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                <div class="h-full ${barColor}" style="width:${Math.min(100, r.util)}%"></div>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-right font-bold text-slate-900">${r.reqHC.toFixed(1)}</td>
+            <td class="py-2.5 px-2 text-right font-bold ${r.gapHC < 0 ? 'text-rose-600' : 'text-emerald-600'}">${r.gapHC >= 0 ? '+' : ''}${r.gapHC.toFixed(1)}</td>
+            <td class="py-2.5 px-2 text-center whitespace-nowrap">${statusHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderOcChannelCards() {
+      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const recs = getOcRecordsForDate(dateKey);
+      const workingAll = recs.filter(isWorking);
+      const useActual = workingAll.length > 0;
+      const pickRate = (ocRows.find(r => r.id === 'pck')?.rate || 14) * 8;
+      const liveGroups = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
+      const simMult = ocMode !== 'live' ? (OC_PRESETS[ocMode]?.chMult || { BQ: 0.94, 'Non-BQ': 0.98, Online: 0.92 }) : null;
+
+      const chDefs = [
+        { key: 'Non-BQ', grpKey: 'NORMAL_407_PB', label: 'คลัง 407 · Non-BQ (PB 3PL)', subTag: 'ไม่รวม B-Quik EDI', accent: 'border-t-4 border-t-blue-500', segOrder: ['SalesOrd','PTG','TO','VR'] },
+        { key: 'Online', grpKey: 'ONLINE_408',    label: 'คลัง 408 · Online (PB 3PL)', subTag: 'Shopee / Lazada / TikTok', accent: 'border-t-4 border-t-teal-500', segOrder: ['Shopee','Lazada','TikTok','Other'] },
+        { key: 'BQ',     grpKey: 'BQUIK_EDI',     label: 'คลัง 407 · B-Quik (EDI แยก Flow)', subTag: 'แสดงแยกซีรีส์ ไม่ปนยอด PB 3PL', accent: 'border-t-4 border-t-amber-500', segOrder: ['B-Quik EDI'] }
+      ];
+
+      document.getElementById('ocChannelCards').innerHTML = chDefs.map(c => {
+        const activeHC = recs.filter(r => r.homeChannel === c.key).length;
+        const planHC   = recs.filter(r => isPlanBase(r) && r.homeChannel === c.key).length;
+        const deployHC = useActual ? workingAll.filter(r => r.todayChannel === c.key).length : planHC;
+        const capLines = deployHC * pickRate;
+        const grp = liveGroups ? liveGroups[c.grpKey] : null;
+        const orderCnt = grp ? (Number(grp.skuLines) || 0) : (simMult ? Math.round(capLines * (simMult[c.key] || 0.9)) : 0);
+        const loadPct  = capLines > 0 ? (orderCnt / capLines) * 100 : (orderCnt > 0 ? 999 : 0);
+        const over     = loadPct > 100;
+        const reqHC    = pickRate > 0 ? (orderCnt / pickRate) : 0;
+        const gapPpl   = Math.round((deployHC - reqHC) * 10) / 10;
+
+        let extraHtml = '';
+        if (grp && grp.totalIf > 0) {
+          const packedPct = grp.totalIf ? ((grp.packedIf / grp.totalIf) * 100).toFixed(0) : '0';
+          const segs = grp.segments || {};
+          const segPills = c.segOrder
+            .filter(sk => Number(segs[sk]) > 0)
+            .map(sk => `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold">${sk}: ${Number(segs[sk]).toLocaleString()}</span>`)
+            .join('');
+          extraHtml = `
+            <div class="mt-2 pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1 text-[11px]">
+              <span class="font-bold text-slate-700">IF: ${grp.totalIf.toLocaleString()} ใบ · API: ${grp.apiSentIf.toLocaleString()}</span>
+              <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold">แพ็คเสร็จ ${grp.packedIf.toLocaleString()} (${packedPct}%)</span>
+            </div>
+            ${segPills ? `<div class="mt-1.5 flex flex-wrap gap-1 text-[10.5px]">${segPills}</div>` : ''}
+          `;
+        }
+
+        return `
+          <div class="ct-card p-4 tabular ${c.accent}">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-sm text-slate-900">${c.label}</div>
+                <div class="text-[10.5px] text-slate-400 font-medium">${c.subTag}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${orderCnt === 0 ? 'bg-slate-100 text-slate-500' : over ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${loadPct > 500 ? '>500' : loadPct.toFixed(0)}% Load</span>
+            </div>
+            <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
+              <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">${useActual ? 'เข้างานจริง' : 'แผนฐาน FT'}</div><div class="font-extrabold text-slate-900 text-sm">${deployHC} <span class="text-[10px] font-normal text-slate-400">/ ${activeHC}</span></div></div>
+              <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">Cap (Lines)</div><div class="font-extrabold text-slate-900 text-sm">${capLines.toLocaleString()}</div></div>
+              <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">SKU Lines</div><div class="font-extrabold ${over ? 'text-rose-600' : 'text-teal-700'} text-sm">${orderCnt.toLocaleString()}</div></div>
+            </div>
+            ${extraHtml}
+            <div class="mt-2.5 text-xs ${over ? 'text-rose-600 font-semibold' : 'text-slate-500'}">
+              ${orderCnt === 0
+                ? 'ยังไม่มีออร์เดอร์เข้าในกลุ่มนี้'
+                : over
+                  ? `⚠ ขาดกำลังคนประมาณ ${Math.abs(gapPpl)} คน (แนะนำโยก Multi-skill หรือเรียก SUB PT)`
+                  : `✓ รองรับออร์เดอร์ได้ (มี Buffer ~${gapPpl} คน)`}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchOcOrdersFromGSheet(silent) {
+      if (!gsConfig.url || !gsConfig.key) {
+        if (!silent) showToast('⚠ กรุณาเชื่อมต่อ Google Sheet ในเมนู ⋯ -> Sync ข้อมูล Master Data ก่อน');
+        return;
+      }
+      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      try {
+        const reqUrl = `${gsConfig.url}?action=getOrders&key=${encodeURIComponent(gsConfig.key)}&date=${encodeURIComponent(dateKey)}`;
+        const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (json && json.ok) {
+          ocLiveOrderData = json;
+          if (ocMode === 'live') {
+            applyOcLiveTotalsToRows();
+            renderOrderCapAll();
+          }
+        }
+      } catch (e) {
+        if (!silent) showToast(`❌ ดึงข้อมูล Order_Hourly ไม่สำเร็จ: ${e.message}`);
+      }
+    }
+
+    async function syncOcFromNetSuiteNow() {
+      if (!gsConfig.url || !gsConfig.key) {
+        showToast('⚠ กรุณาเชื่อมต่อ Google Sheet Web App URL ในเมนู ⋯ (หน้า Daily Tracking) ก่อนครับ');
+        return;
+      }
+      const btn = document.getElementById('btnOcSyncNS');
+      const origHtml = btn ? btn.innerHTML : '';
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>กำลังดึง NetSuite...</span>'; }
+      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      try {
+        const reqUrl = `${gsConfig.url}?action=syncNetSuiteNow&key=${encodeURIComponent(gsConfig.key)}&date=${encodeURIComponent(dateKey)}`;
+        const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'ดึงยอดจาก NetSuite ไม่สำเร็จ');
+        ocLiveOrderData = json;
+        ocMode = 'live';
+        ['live','normal','doubleDay','monthEnd','inboundSurge'].forEach(k => {
+          const b = document.getElementById('ocMode-' + k);
+          if (b) b.classList.toggle('active', k === 'live');
+        });
+        applyOcLiveTotalsToRows();
+        renderOrderCapAll();
+        showToast(`✅ ${json.syncMessage || 'ดึงยอดออร์เดอร์ล่าสุดจาก NetSuite เรียบร้อย!'}`);
+      } catch (err) {
+        showToast(`❌ ${err.message}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = origHtml; }
+      }
+    }
+
+    async function saveOcOrdersToGSheet() {
+      if (!gsConfig.url || !gsConfig.key) {
+        showToast('⚠ กรุณาเชื่อมต่อ Google Sheet Web App URL ก่อนบันทึก');
+        return;
+      }
+      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const rowObj = { hour: '08:00', channel: 'Over all' };
+      ocRows.forEach(r => { rowObj[r.id] = Number(r.orders) || 0; });
+      const btn = document.getElementById('btnOcSaveOrders');
+      const orig = btn ? btn.textContent : '';
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...'; }
+      try {
+        const res = await fetch(gsConfig.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveOrders', key: gsConfig.key, date: dateKey, source: 'Manual (Web)', rows: [rowObj] }),
+          redirect: 'follow'
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'บันทึกไม่สำเร็จ');
+        showToast(`💾 บันทึกยอดออร์เดอร์วันที่ ${dateKey} ลงชีต Order_Hourly แล้ว`);
+        fetchOcOrdersFromGSheet(true);
+      } catch (err) {
+        showToast(`❌ บันทึกไม่สำเร็จ: ${err.message}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = orig; }
+      }
+    }
+
+    function toggleOcAutoRefresh() {
+      if (ocAutoRefreshTimer) { clearInterval(ocAutoRefreshTimer); ocAutoRefreshTimer = null; }
+      const chk = document.getElementById('ocAutoRefreshChk');
+      if (chk && chk.checked) {
+        ocAutoRefreshTimer = setInterval(() => {
+          if (activeMainPage === 'ordercap' && ocMode === 'live' && gsConfig.url && gsConfig.key) {
+            fetchOcOrdersFromGSheet(true);
+          }
+        }, 15 * 60 * 1000);
+      }
     }
 
     function showToast(msg) {
