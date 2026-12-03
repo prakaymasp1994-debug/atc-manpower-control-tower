@@ -214,6 +214,7 @@ window.DBN_UTILS = {
     .att-select.att-Leave   { background-color: #EDE9FE; color: #6D28D9; border-color: #A78BFA; }
     .att-select.att-Absent  { background-color: #FFE4E6; color: #BE123C; border-color: #FB7185; }
     .att-select.att-Off     { background-color: #F1F5F9; color: #475569; border-color: #CBD5E1; }
+    .att-select.att-empty   { background-color: #FFFFFF; color: #94A3B8; border-color: #CBD5E1; border-style: dashed; font-weight: 500; }
 
     /* Clean Rounded Inline Controls */
     .compact-select {
@@ -808,6 +809,7 @@ window.DBN_UTILS = {
             </select>
             <select id="fltStatus" onchange="renderTrackingTable()" class="compact-select">
               <option value="ALL">ทุกสถานะเข้างาน</option>
+              <option value="Empty">เฉพาะ ยังไม่กรอกสถานะ</option>
               <option value="Present">เฉพาะ มาปกติ</option>
               <option value="Late">เฉพาะ มาสาย</option>
               <option value="LeaveAny">เฉพาะ ลาป่วย/ลากิจ</option>
@@ -1375,12 +1377,12 @@ window.DBN_UTILS = {
           subChannel: e.subChannel || e.channel,
           homeProcess: homeProc,
           isWalkIn: Boolean(e.isCustom),
-          attendance: 'Present',
+          attendance: withRealisticSample ? 'Present' : '',
           lateMin: 0,
           shift: e.defaultShift || 'กะ 1',
           todayChannel: e.channel,
           todayProcess: homeProc,
-          workHrs: 8,
+          workHrs: withRealisticSample ? 8 : 0,
           otHrs: 0,
           note: ''
         };
@@ -1430,6 +1432,10 @@ window.DBN_UTILS = {
     function isPlanBase(r) {
       const t = String((r && r.empType) || '').trim().toLowerCase().replace(/[-_\s]+/g, ' ');
       return t === 'full time' || t === 'sub full time' || t === 'fulltime' || t === 'sub fulltime' || t === 'sub ft';
+    }
+    // สังกัดจากคอลัมน์ I: แสดงเฉพาะ PB หรือ SUB (ไม่แสดงชื่อบริษัท Sub ย่อย)
+    function affLabel(r) {
+      return String((r && r.aff) || '').trim().toUpperCase() === 'PB' ? 'PB' : 'SUB';
     }
 
     function getStore() {
@@ -1571,12 +1577,12 @@ window.DBN_UTILS = {
         document.getElementById('lastSavedLabel').textContent = msg;
         document.getElementById('headerSavedHint').textContent = msg;
       } else {
-        const seeded = buildDefaultRecords(true);
+        const seeded = buildDefaultRecords(false);
         const now = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
         draftRecords = seeded;
         verifiedInfo = null;
-        publishedEntry = { date: dateKey, savedAt: now + ' (ตัวอย่างเริ่มต้น)', verified: null, records: JSON.parse(JSON.stringify(seeded)) };
-        document.getElementById('lastSavedLabel').textContent = `โหลดข้อมูลเริ่มต้นวันที่ ${dateKey} — แก้ไขแล้วกด "💾 บันทึก" เพื่ออัปเดตขึ้น Dashboard`;
+        publishedEntry = { date: dateKey, savedAt: now + ' (รอกรอกข้อมูล)', verified: null, records: JSON.parse(JSON.stringify(seeded)) };
+        document.getElementById('lastSavedLabel').textContent = `ยังไม่กรอกสถานะเข้างานวันที่ ${dateKey} — เลือกสถานะแล้วกด "💾 บันทึก" เพื่ออัปเดตขึ้น Dashboard`;
         document.getElementById('headerSavedHint').textContent = `ข้อมูลวันที่ ${dateKey} · Auto-Sync กับ Dashboard เมื่อกดบันทึก`;
       }
 
@@ -1806,7 +1812,7 @@ window.DBN_UTILS = {
       document.getElementById('customEmpList').innerHTML = customs.map(c => `
         <div class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-[11px]">
           <div class="min-w-0 truncate">
-            <span class="px-1.5 py-0.2 rounded font-bold ${c.aff === 'PB' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${c.vendor}</span>
+            <span class="px-1.5 py-0.2 rounded font-bold ${c.aff === 'PB' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'}">${affLabel(c)}</span>
             <b class="text-slate-800 ml-1">${c.name}</b>
             ${c.nick ? `<span class="text-slate-400">(${c.nick})</span>` : ''}
             <span class="text-slate-400">· ${c.channel} / ${c.homeProcess}</span>
@@ -1909,12 +1915,12 @@ window.DBN_UTILS = {
         subChannel: ch,
         homeProcess: proc,
         isWalkIn: true,
-        attendance: 'Present',
+        attendance: '',
         lateMin: 0,
         shift,
         todayChannel: ch,
         todayProcess: proc,
-        workHrs: 8,
+        workHrs: 0,
         otHrs: 0,
         note: saveMaster ? 'พนักงานใหม่ (เพิ่มในฐานข้อมูล)' : (aff === 'Sub' ? 'SUB เสริมเฉพาะวันนี้' : 'เพิ่มเฉพาะวันนี้')
       });
@@ -1977,14 +1983,15 @@ window.DBN_UTILS = {
         if (pr !== 'ALL' && r.todayProcess !== pr) return false;
         if (vn === 'PB' && r.aff !== 'PB') return false;
         if (vn === 'SUB' && r.aff === 'PB') return false;
+        if (st === 'Empty' && r.attendance) return false;
         if (st === 'Present' && r.attendance !== 'Present') return false;
         if (st === 'Late' && r.attendance !== 'Late') return false;
         if (st === 'Absent' && r.attendance !== 'Absent') return false;
         if (st === 'LeaveAny' && r.attendance !== 'Sick' && r.attendance !== 'Leave') return false;
         if (st === 'Issue' && !['Absent', 'Sick', 'Leave', 'Late'].includes(r.attendance)) return false;
-        if (st === 'NotPresent' && isWorking(r)) return false;
+        if (st === 'NotPresent' && (!r.attendance || isWorking(r))) return false;
         if (st === 'Reallocated' && !isReallocated(r)) return false;
-        if (q && !`${r.id} ${r.name} ${r.nick} ${r.pos || ''} ${r.vendor} ${r.empType || ''} ${r.homeChannel || ''} ${r.subChannel || ''} ${r.section || ''} ${r.homeProcess} ${r.todayProcess} ${r.note}`.toLowerCase().includes(q)) return false;
+        if (q && !`${r.id} ${r.name} ${r.nick} ${r.pos || ''} ${affLabel(r)} ${r.empType || ''} ${r.homeChannel || ''} ${r.subChannel || ''} ${r.section || ''} ${r.homeProcess} ${r.todayProcess} ${r.note}`.toLowerCase().includes(q)) return false;
         return true;
       });
     }
@@ -2042,13 +2049,14 @@ window.DBN_UTILS = {
         'อื่นๆ':                 'border-t-slate-400 border-slate-200/90 bg-slate-50/70 hover:bg-slate-100/70'
       };
       const curProc = document.getElementById('fltProcess').value;
+      const hasAnyFilled = draftRecords.some(r => Boolean(r.attendance));
       document.getElementById('processFlowStrip').innerHTML = ALL_PROCESSES.map(proc => {
         const homeCnt = draftRecords.filter(r => isPlanBase(r) && r.homeProcess === proc).length;
         const actualCnt = draftRecords.filter(r => isWorking(r) && r.todayProcess === proc).length;
         const movedIn = draftRecords.filter(r => isWorking(r) && r.todayProcess === proc && r.homeProcess !== proc).length;
         const movedOut = draftRecords.filter(r => isWorking(r) && r.homeProcess === proc && r.todayProcess !== proc).length;
-        const absHere = draftRecords.filter(r => !isWorking(r) && r.homeProcess === proc).length;
-        const isRisk = (proc === 'Forklift / Replenish' && actualCnt < 2) || (homeCnt > 0 && actualCnt / homeCnt < 0.8);
+        const absHere = draftRecords.filter(r => r.attendance && !isWorking(r) && r.homeProcess === proc).length;
+        const isRisk = hasAnyFilled && ((proc === 'Forklift / Replenish' && actualCnt < 2) || (homeCnt > 0 && actualCnt / homeCnt < 0.8));
         const isSel = curProc === proc;
         const cardStyle = isSel
           ? 'border-t-[3px] border-t-indigo-600 border-indigo-400 bg-indigo-100/70 ring-2 ring-indigo-300/70'
@@ -2087,12 +2095,8 @@ window.DBN_UTILS = {
         'Over all': 'text-violet-700 bg-violet-100/80 border border-violet-200/80'
       };
       const vendorTone = v => {
-        if (v === 'PB') return 'bg-sky-100/90 text-sky-800';
-        if (v && v.includes('ฟ้า')) return 'bg-cyan-100/90 text-cyan-800';
-        if (v && v.includes('WAS')) return 'bg-teal-100/90 text-teal-800';
-        if (v && v.includes('LPS')) return 'bg-indigo-100/90 text-indigo-800';
-        if (v && v.includes('ต่างชาติ')) return 'bg-amber-100/90 text-amber-800';
-        return 'bg-slate-100 text-slate-700';
+        if (String(v || '').toUpperCase() === 'PB') return 'bg-sky-100/90 text-sky-800';
+        return 'bg-amber-100/90 text-amber-800';
       };
       const shiftTone = s => {
         if (s === 'กะ 2') return '!bg-amber-50/80 !border-amber-200 !text-amber-900 font-semibold';
@@ -2100,6 +2104,7 @@ window.DBN_UTILS = {
         return '';
       };
       const attOptions = [
+        { val: '',        label: '' },
         { val: 'Present', label: '✓ มาทำงานปกติ' },
         { val: 'Late',    label: '⏰ มาสาย (Late)' },
         { val: 'Sick',    label: '🩺 ลาป่วย (Sick)' },
@@ -2120,8 +2125,9 @@ window.DBN_UTILS = {
         const realloc = isReallocated(r);
         const procChanged = working && r.todayProcess !== r.homeProcess;
         const chChanged = working && r.todayChannel !== r.homeChannel;
-        const rowClass = !working ? (r.attendance === 'Absent' ? 'row-absent' : 'row-leave') : realloc ? 'row-reallocated' : (r.attendance === 'Late' ? 'row-late' : '');
+        const rowClass = !r.attendance ? '' : !working ? (r.attendance === 'Absent' ? 'row-absent' : 'row-leave') : realloc ? 'row-reallocated' : (r.attendance === 'Late' ? 'row-late' : '');
         const hasDistinctSubCh = r.subChannel && normChEq(r.subChannel) !== normChEq(r.homeChannel);
+        const affDisp = affLabel(r);
 
         return `
           <tr class="emp-row ${rowClass}">
@@ -2135,7 +2141,7 @@ window.DBN_UTILS = {
               </div>
               <div class="text-[10.5px] text-slate-500 mt-0.5 flex items-center gap-1 flex-wrap">
                 <span class="font-mono text-slate-500">${r.id || 'ไม่มีรหัส'}</span>
-                <span class="px-1.5 py-0.2 rounded-md font-bold ${vendorTone(r.vendor)}">${r.vendor || r.aff}</span>
+                <span class="px-1.5 py-0.2 rounded-md font-bold ${vendorTone(affDisp)}">${affDisp}</span>
                 <span class="text-slate-500">· ${r.empType}</span>
               </div>
             </td>
@@ -2148,8 +2154,8 @@ window.DBN_UTILS = {
             </td>
             <td class="py-2.5 px-2">
               <div class="flex items-center gap-1.5">
-                <select onchange="setAttendance('${r.key}', this.value)" class="att-select att-${r.attendance} flex-1">
-                  ${attOptions.map(o => `<option value="${o.val}" ${r.attendance === o.val ? 'selected' : ''}>${o.label}</option>`).join('')}
+                <select onchange="setAttendance('${r.key}', this.value)" class="att-select att-${r.attendance || 'empty'} flex-1">
+                  ${attOptions.map(o => `<option value="${o.val}" ${(r.attendance || '') === o.val ? 'selected' : ''}>${o.label}</option>`).join('')}
                 </select>
                 ${r.attendance === 'Late' ? `<input type="number" min="1" max="300" value="${r.lateMin}" onchange="updateTrackField('${r.key}','lateMin',this.value)" title="สายกี่นาที" class="w-12 px-1 py-1 text-[11px] text-center rounded-lg border border-amber-400 bg-amber-100 font-bold text-amber-900" /><span class="text-[10px] text-amber-700 font-bold">น.</span>` : ''}
               </div>
@@ -2221,7 +2227,7 @@ window.DBN_UTILS = {
                   <b class="text-slate-800 truncate">${r.name}</b>
                   ${r.nick ? `<span class="text-slate-400 text-[11px]">(${r.nick})</span>` : ''}
                 </div>
-                <div class="text-[11px] text-slate-500 mt-0.5">${r.vendor} · ${r.todayChannel} · <span class="font-semibold text-emerald-800">${r.todayProcess}</span></div>
+                <div class="text-[11px] text-slate-500 mt-0.5">${affLabel(r)} · ${r.todayChannel} · <span class="font-semibold text-emerald-800">${r.todayProcess}</span></div>
               </div>
               <div class="flex items-center gap-1 shrink-0">
                 ${otBadge}
@@ -2234,16 +2240,16 @@ window.DBN_UTILS = {
       const reallocs = draftRecords.filter(isReallocated);
       document.getElementById('reallocLogCnt').textContent = `${reallocs.length} คน`;
       document.getElementById('reallocLogList').innerHTML = reallocs.length
-        ? reallocs.map(r => `<div onclick="focusEmployee('${r.name.replace(/'/g, "\\'")}')" class="p-2.5 rounded-xl bg-violet-50/70 border border-violet-200/70 hover:border-violet-300 cursor-pointer flex flex-wrap justify-between gap-2 transition"><div><b class="text-slate-800">${r.name}</b> <span class="text-slate-500">(${r.vendor})</span> <span class="ml-1 text-violet-700 font-semibold">${r.homeChannel}/${r.homeProcess} → ${r.todayChannel}/${r.todayProcess}</span></div><span class="text-[11px] text-slate-500">${r.note || '-'}</span></div>`).join('')
+        ? reallocs.map(r => `<div onclick="focusEmployee('${r.name.replace(/'/g, "\\'")}')" class="p-2.5 rounded-xl bg-violet-50/70 border border-violet-200/70 hover:border-violet-300 cursor-pointer flex flex-wrap justify-between gap-2 transition"><div><b class="text-slate-800">${r.name}</b> <span class="text-slate-500">(${affLabel(r)})</span> <span class="ml-1 text-violet-700 font-semibold">${r.homeChannel}/${r.homeProcess} → ${r.todayChannel}/${r.todayProcess}</span></div><span class="text-[11px] text-slate-500">${r.note || '-'}</span></div>`).join('')
         : '<div class="text-slate-400 py-4 text-center">ยังไม่มีรายการโยกงานในวันนี้</div>';
 
-      const absList = draftRecords.filter(r => r.attendance !== 'Present');
+      const absList = draftRecords.filter(r => r.attendance && r.attendance !== 'Present');
       const lbl = { Late: '⏰ มาสาย', Sick: '🩺 ลาป่วย', Leave: '📄 ลากิจ', Absent: '✖ ขาดงาน', Off: 'วันหยุด' };
       const cls = { Late: 'bg-amber-50/80 border-amber-200/80 text-amber-900', Sick: 'bg-sky-50/80 border-sky-200/80 text-sky-900', Leave: 'bg-violet-50/80 border-violet-200/80 text-violet-900', Absent: 'bg-rose-50/80 border-rose-200/80 text-rose-900', Off: 'bg-slate-50 border-slate-200 text-slate-700' };
       document.getElementById('absLogCnt').textContent = `${absList.length} คน`;
       document.getElementById('absLogList').innerHTML = absList.length
         ? absList.map(r => `<div onclick="focusEmployee('${r.name.replace(/'/g, "\\'")}')" class="p-2.5 rounded-xl border cursor-pointer hover:opacity-90 flex flex-wrap justify-between gap-2 transition ${cls[r.attendance] || ''}"><div><span class="font-bold mr-1.5">${lbl[r.attendance]}${r.attendance === 'Late' ? ' ' + r.lateMin + ' น.' : ''}</span><b>${r.name}</b> <span class="opacity-75">(${r.homeChannel} · ${r.homeProcess})</span></div><span class="text-[11px] opacity-80">${r.note || '-'}</span></div>`).join('')
-        : '<div class="text-emerald-600 py-4 text-center font-medium">✓ พนักงานทุกคนมาทำงานตรงเวลา 100%</div>';
+        : '<div class="text-emerald-600 py-4 text-center font-medium">✓ ไม่มีรายการขาด / ลา / สาย</div>';
     }
 
     // =========================================================================
@@ -2378,12 +2384,13 @@ window.DBN_UTILS = {
       document.getElementById('kPbSub').textContent = `ฐาน Plan ${planBase} (PB ${pb} · SUB FT ${subFT}) · PT ${subPT}`;
 
       // 8-Process Warehouse Flow Map (ฐาน Plan = FT + SUB FT เท่านั้น)
+      const hasAnyFilledDash = list.some(r => Boolean(r.attendance));
       document.getElementById('flowMapGrid').innerHTML = CT_STATIONS.map(st => {
         const plan = list.filter(r => isPlanBase(r) && r.homeProcess === st.proc).length;
         const act  = working.filter(r => r.todayProcess === st.proc).length;
         const mIn  = working.filter(r => r.todayProcess === st.proc && r.homeProcess !== st.proc).length;
         const mOut = working.filter(r => r.homeProcess === st.proc && r.todayProcess !== st.proc).length;
-        const risk = (st.proc === 'Forklift / Replenish' && act < 2) || (plan > 0 && act / plan < 0.85);
+        const risk = hasAnyFilledDash && ((st.proc === 'Forklift / Replenish' && act < 2) || (plan > 0 && act / plan < 0.85));
         const fill = plan ? Math.min(100, Math.round((act / plan) * 100)) : 100;
         const isSel = dashSelectedStation === st.proc;
         const cls = isSel ? 'border-t-[3px] border-t-indigo-600 border-indigo-400 bg-indigo-50 ring-2 ring-indigo-300'
@@ -2393,8 +2400,8 @@ window.DBN_UTILS = {
         return `<button onclick="toggleDashStation('${st.proc}')" class="text-left p-3 rounded-2xl border transition hover:shadow-md ${cls}">
           <div class="flex items-center justify-between">
             <span class="text-base">${st.icon}</span>
-            <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold ${risk ? 'bg-rose-500 text-white' : mIn > 0 ? 'bg-violet-600 text-white' : 'bg-emerald-100 text-emerald-800'}">
-              ${risk ? 'คอขวด' : mIn > 0 ? '+' + mIn + ' ช่วย' : 'ปกติ'}
+            <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold ${!hasAnyFilledDash ? 'bg-slate-100 text-slate-500' : risk ? 'bg-rose-500 text-white' : mIn > 0 ? 'bg-violet-600 text-white' : 'bg-emerald-100 text-emerald-800'}">
+              ${!hasAnyFilledDash ? 'รอกรอก' : risk ? 'คอขวด' : mIn > 0 ? '+' + mIn + ' ช่วย' : 'ปกติ'}
             </span>
           </div>
           <div class="mt-2 text-[11.5px] font-bold text-slate-700 truncate">${st.short}</div>
@@ -2491,10 +2498,11 @@ window.DBN_UTILS = {
         });
 
         // Chart 3: Bottleneck Monitor (Green = Normal, Red = Bottleneck Risk; Plan = FT + SUB FT)
+        const hasAnyFilledChart = list.some(r => Boolean(r.attendance));
         const bnStats = CT_STATIONS.map(st => {
           const plan = planBaseList.filter(r => r.homeProcess === st.proc).length;
           const act  = working.filter(r => r.todayProcess === st.proc).length;
-          const risk = (st.proc === 'Forklift / Replenish' && act < 2) || (plan > 0 && act / plan < 0.85) || (plan > 0 && act <= 2);
+          const risk = hasAnyFilledChart && ((st.proc === 'Forklift / Replenish' && act < 2) || (plan > 0 && act / plan < 0.85) || (plan > 0 && act <= 2));
           return { ...st, plan, act, risk };
         });
         const bnRiskCnt = bnStats.filter(s => s.risk).length;
@@ -2692,13 +2700,13 @@ window.DBN_UTILS = {
           options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true } }, plugins: { legend: { position: 'bottom', labels: { font: { family: 'Noto Sans Thai', size: 11 } } } } }
         });
 
-        const vMap = {};
-        list.forEach(r => { vMap[r.vendor] = (vMap[r.vendor] || 0) + 1; });
-        const ve = Object.entries(vMap).sort((a, b) => b[1] - a[1]);
+        const vMap = { PB: 0, SUB: 0 };
+        list.forEach(r => { const k = affLabel(r); vMap[k] = (vMap[k] || 0) + 1; });
+        const ve = Object.entries(vMap).filter(x => x[1] > 0);
         makeDashChart('cStrVendor', {
           type: 'doughnut',
-          data: { labels: ve.map(x => x[0]), datasets: [{ data: ve.map(x => x[1]), backgroundColor: ['#2563EB','#06B6D4','#F59E0B','#8B5CF6','#10B981','#F43F5E'], borderWidth: 2, borderColor: '#FFF' }] },
-          options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 10.5 } } } } }
+          data: { labels: ve.map(x => x[0]), datasets: [{ data: ve.map(x => x[1]), backgroundColor: ['#2563EB','#F59E0B'], borderWidth: 2, borderColor: '#FFF' }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: '60%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 11.5 } } } } }
         });
 
         const activeMaster = getFilteredMaster();
@@ -2717,15 +2725,15 @@ window.DBN_UTILS = {
       const scoped = dashSelectedStation === 'ALL' ? list : list.filter(r => r.todayProcess === dashSelectedStation || r.homeProcess === dashSelectedStation);
       const reallocs = scoped.filter(isReallocated);
       document.getElementById('tbRealloc').innerHTML = reallocs.length ? reallocs.map(r => `
-        <tr class="hover:bg-violet-50/40"><td class="py-2.5 px-3 font-bold text-slate-800">${r.name} ${r.nick ? `<span class="font-normal text-slate-400">(${r.nick})</span>` : ''}</td><td class="py-2.5 px-3">${r.vendor}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 font-bold text-violet-700">${r.todayChannel} · ${r.todayProcess}</td><td class="py-2.5 px-3 text-center">${r.otHrs ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">+${r.otHrs}</span>` : '-'}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
+        <tr class="hover:bg-violet-50/40"><td class="py-2.5 px-3 font-bold text-slate-800">${r.name} ${r.nick ? `<span class="font-normal text-slate-400">(${r.nick})</span>` : ''}</td><td class="py-2.5 px-3">${affLabel(r)}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 font-bold text-violet-700">${r.todayChannel} · ${r.todayProcess}</td><td class="py-2.5 px-3 text-center">${r.otHrs ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">+${r.otHrs}</span>` : '-'}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
       `).join('') : `<tr><td colspan="6" class="py-6 text-center text-slate-400">ไม่มีรายการโยกงานในมุมมองนี้</td></tr>`;
 
-      const issues = scoped.filter(r => r.attendance !== 'Present');
+      const issues = scoped.filter(r => r.attendance && r.attendance !== 'Present');
       const lbl = { Late: '⏰ มาสาย', Sick: '🩺 ลาป่วย', Leave: '📄 ลากิจ', Absent: '✖ ขาดงาน', Off: 'วันหยุด' };
       const tag = { Late: 'bg-amber-100 text-amber-800', Sick: 'bg-sky-100 text-sky-800', Leave: 'bg-violet-100 text-violet-800', Absent: 'bg-rose-100 text-rose-800', Off: 'bg-slate-100 text-slate-700' };
       document.getElementById('tbIssues').innerHTML = issues.length ? issues.map(r => `
-        <tr class="hover:bg-rose-50/40"><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${tag[r.attendance] || 'bg-slate-100 text-slate-700'}">${lbl[r.attendance] || r.attendance}${r.attendance === 'Late' ? ' ' + r.lateMin + 'น.' : ''}</span></td><td class="py-2.5 px-3 font-bold text-slate-800">${r.name}</td><td class="py-2.5 px-3">${r.vendor}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
-      `).join('') : `<tr><td colspan="5" class="py-6 text-center text-emerald-600 font-semibold">✓ มาทำงานครบตรงเวลา 100%</td></tr>`;
+        <tr class="hover:bg-rose-50/40"><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${tag[r.attendance] || 'bg-slate-100 text-slate-700'}">${lbl[r.attendance] || r.attendance}${r.attendance === 'Late' ? ' ' + r.lateMin + 'น.' : ''}</span></td><td class="py-2.5 px-3 font-bold text-slate-800">${r.name}</td><td class="py-2.5 px-3">${affLabel(r)}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
+      `).join('') : `<tr><td colspan="5" class="py-6 text-center text-emerald-600 font-semibold">✓ ไม่มีรายการขาด / ลา / สาย</td></tr>`;
 
       document.getElementById('tbMatrix').innerHTML = CHANNELS.map(c => {
         const sub = list.filter(r => r.homeChannel === c);
@@ -2746,7 +2754,7 @@ window.DBN_UTILS = {
       const rows = getFilteredMaster().map(e => ({
         ID: e.id || '(ไม่มีรหัส)', Name: e.name, Level: e.level, Position: e.pos,
         Department: e.dept, Channel: e.channel, SubChannel: e.subChannel,
-        Vendor: e.vendor, EmploymentType: e.empType, Status: e.status,
+        Affiliation: affLabel(e), EmploymentType: e.empType, Status: e.status,
         SkillCount: window.DBN_UTILS.skillCount(e), Audit: e.audit
       }));
       window.DBN_UTILS.exportCSV(rows, 'DBN_Manpower_Master_Export.csv');
@@ -2756,11 +2764,11 @@ window.DBN_UTILS = {
       const dateKey = document.getElementById('appDate').value || todayISO();
       const rows = draftRecords.map(r => ({
         'วันที่ทำงาน': dateKey, 'กะ': isWorking(r) ? r.shift : '-', 'รหัสพนักงาน': r.id || '(ไม่มีรหัส)',
-        'รายชื่อพนักงาน': r.name, 'ตำแหน่ง': r.pos, 'ประเภทการจ้าง': r.empType, 'สังกัด': r.vendor,
-        'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess, 'สถานะเข้างาน': r.attendance,
+        'รายชื่อพนักงาน': r.name, 'ตำแหน่ง': r.pos, 'ประเภทการจ้าง': r.empType, 'สังกัด': affLabel(r),
+        'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess, 'สถานะเข้างาน': r.attendance || '',
         'มาสาย(นาที)': r.lateMin, 'ช่องทางที่ทำวันนี้': isWorking(r) ? r.todayChannel : '-',
         'กระบวนการที่ทำวันนี้': isWorking(r) ? r.todayProcess : '-',
-        'สถานะโยกงาน': isReallocated(r) ? 'โยกช่วยงาน' : (isWorking(r) ? 'ประจำหน้าที่หลัก' : 'ไม่มาทำงาน'),
+        'สถานะโยกงาน': !r.attendance ? '' : (isReallocated(r) ? 'โยกช่วยงาน' : (isWorking(r) ? 'ประจำหน้าที่หลัก' : 'ไม่มาทำงาน')),
         'จำนวนตามแผน': isPlanBase(r) ? 1 : 0, 'จำนวนทำงานจริง': isWorking(r) ? 1 : 0,
         'ชั่วโมงทำงาน': r.workHrs, 'OT(ชม.)': r.otHrs, 'หมายเหตุ': r.note || ''
       }));
@@ -2774,7 +2782,7 @@ window.DBN_UTILS = {
       if (!list.length) { showToast('⚠ วันนี้ยังไม่มีรายการโยกคน'); return; }
       const rows = list.map(r => ({
         'วันที่ทำงาน': dateKey, 'กะ': r.shift, 'รหัสพนักงาน': r.id || '(ไม่มีรหัส)', 'รายชื่อพนักงาน': r.name,
-        'สังกัด': r.vendor, 'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess,
+        'สังกัด': affLabel(r), 'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess,
         'ช่องทางที่โยกไป': r.todayChannel, 'กระบวนการที่โยกไป': r.todayProcess, 'OT(ชม.)': r.otHrs, 'หมายเหตุ': r.note || ''
       }));
       window.DBN_UTILS.exportCSV(rows, `DBN_Reallocation_Log_${dateKey}.csv`);
@@ -2900,17 +2908,17 @@ window.DBN_UTILS = {
           recs.filter(isReallocated).forEach(r => {
             rows.push({
               'วันที่ทำงาน': dateKey, 'กะ': r.shift, 'รหัสพนักงาน': r.id || '(ไม่มีรหัส)',
-              'รายชื่อพนักงาน': r.name, 'ชื่อเล่น': r.nick || '', 'สังกัด': r.vendor,
+              'รายชื่อพนักงาน': r.name, 'ชื่อเล่น': r.nick || '', 'สังกัด': affLabel(r),
               'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess,
               'ช่องทางที่โยกไป': r.todayChannel, 'กระบวนการที่โยกไป': r.todayProcess,
               'OT(ชม.)': r.otHrs || 0, 'หมายเหตุ': r.note || '', 'ผู้ยืนยันข้อมูล': verifier
             });
           });
         } else if (reportType === 'issue') {
-          recs.filter(r => r.attendance !== 'Present').forEach(r => {
+          recs.filter(r => r.attendance && r.attendance !== 'Present').forEach(r => {
             rows.push({
               'วันที่ทำงาน': dateKey, 'รหัสพนักงาน': r.id || '(ไม่มีรหัส)',
-              'รายชื่อพนักงาน': r.name, 'ชื่อเล่น': r.nick || '', 'ประเภทการจ้าง': r.empType, 'สังกัด': r.vendor,
+              'รายชื่อพนักงาน': r.name, 'ชื่อเล่น': r.nick || '', 'ประเภทการจ้าง': r.empType, 'สังกัด': affLabel(r),
               'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess,
               'สถานะ': attLabel[r.attendance] || r.attendance, 'มาสาย(นาที)': r.lateMin || 0,
               'หมายเหตุ': r.note || '', 'ผู้ยืนยันข้อมูล': verifier
@@ -2921,12 +2929,12 @@ window.DBN_UTILS = {
             rows.push({
               'วันที่ทำงาน': dateKey, 'กะ': isWorking(r) ? r.shift : '-', 'รหัสพนักงาน': r.id || '(ไม่มีรหัส)',
               'รายชื่อพนักงาน': r.name, 'ชื่อเล่น': r.nick || '', 'ตำแหน่ง': r.pos,
-              'ประเภทการจ้าง': r.empType, 'สังกัด': r.vendor,
+              'ประเภทการจ้าง': r.empType, 'สังกัด': affLabel(r),
               'ช่องทางหลัก': r.homeChannel, 'กระบวนการหลัก': r.homeProcess,
-              'สถานะเข้างาน': attLabel[r.attendance] || r.attendance, 'มาสาย(นาที)': r.lateMin || 0,
+              'สถานะเข้างาน': r.attendance ? (attLabel[r.attendance] || r.attendance) : '', 'มาสาย(นาที)': r.lateMin || 0,
               'ช่องทางที่ทำวันนี้': isWorking(r) ? r.todayChannel : '-',
               'กระบวนการที่ทำวันนี้': isWorking(r) ? r.todayProcess : '-',
-              'สถานะโยกงาน': isReallocated(r) ? 'โยกช่วยงาน' : (isWorking(r) ? 'ประจำหน้าที่หลัก' : 'ไม่มาทำงาน'),
+              'สถานะโยกงาน': !r.attendance ? '' : (isReallocated(r) ? 'โยกช่วยงาน' : (isWorking(r) ? 'ประจำหน้าที่หลัก' : 'ไม่มาทำงาน')),
               'จำนวนตามแผน': isPlanBase(r) ? 1 : 0, 'จำนวนทำงานจริง': isWorking(r) ? 1 : 0,
               'ชั่วโมงทำงาน': r.workHrs || 0, 'OT(ชม.)': isWorking(r) ? (r.otHrs || 0) : 0,
               'หมายเหตุ': r.note || '', 'ผู้ยืนยันข้อมูล': verifier
@@ -3232,7 +3240,7 @@ window.DBN_UTILS = {
             if (!old) { addedCnt++; return nr; }
             return {
               ...nr,
-              attendance: old.attendance || 'Present',
+              attendance: (old.attendance !== undefined && old.attendance !== null) ? old.attendance : '',
               lateMin: Number(old.lateMin) || 0,
               shift: old.shift || nr.shift,
               todayChannel: old.todayChannel || nr.homeChannel,
