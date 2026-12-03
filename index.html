@@ -386,11 +386,20 @@ window.DBN_UTILS = {
           <input id="appDate" type="date" onchange="onDateChange()" class="bg-transparent text-sky-950 font-bold focus:outline-none cursor-pointer" />
         </div>
 
-        <!-- Order vs Cap-only Header Actions: Date Picker + NetSuite Sync Now + Print -->
+        <!-- Order vs Cap-only Header Actions: Date-Range Picker (From -> To) + Presets + NetSuite Sync Now + Print -->
         <div id="headerActions-ordercap" class="hidden flex items-center gap-1.5">
-          <div class="flex items-center gap-1 bg-teal-50/90 border border-teal-200/90 rounded-xl px-2.5 py-1.5">
-            <span class="text-teal-600">📅</span>
-            <input id="ocDate" type="date" onchange="onOcDateChange()" title="เลือกวันที่ดูข้อมูล Order vs Cap" class="bg-transparent text-teal-950 font-bold focus:outline-none cursor-pointer" />
+          <div class="flex items-center gap-1 bg-teal-50/90 border border-teal-200/90 rounded-xl px-2 py-1">
+            <span class="text-teal-600 text-xs" title="เลือกช่วงวันที่ดูข้อมูล Order vs Cap">📅</span>
+            <input id="ocStartDate" type="date" onchange="onOcDateRangeChange('start')" title="จากวันที่" class="bg-transparent text-teal-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <span class="text-teal-400 font-bold text-xs">→</span>
+            <input id="ocEndDate" type="date" onchange="onOcDateRangeChange('end')" title="ถึงวันที่" class="bg-transparent text-teal-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <span class="h-4 w-px bg-teal-200 mx-0.5 hidden xl:inline-block"></span>
+            <div class="hidden xl:flex items-center gap-0.5">
+              <button type="button" onclick="setOcPreset('today')" data-oc-preset="today" class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-teal-600 text-white transition whitespace-nowrap">วันนี้</button>
+              <button type="button" onclick="setOcPreset('7days')" data-oc-preset="7days" class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-teal-800 hover:bg-teal-100 transition whitespace-nowrap">7 วัน</button>
+              <button type="button" onclick="setOcPreset('14days')" data-oc-preset="14days" class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-teal-800 hover:bg-teal-100 transition whitespace-nowrap">14 วัน</button>
+              <button type="button" onclick="setOcPreset('month')" data-oc-preset="month" class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-teal-800 hover:bg-teal-100 transition whitespace-nowrap">เดือนนี้</button>
+            </div>
           </div>
           <button onclick="syncOcFromNetSuiteNow()" id="btnOcSyncNS" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-teal-600 to-sky-600 hover:from-teal-700 hover:to-sky-700 text-white font-bold shadow-sm transition flex items-center gap-1.5 whitespace-nowrap">
             <span>🔄</span><span>ดึง NetSuite ล่าสุด</span>
@@ -507,11 +516,18 @@ window.DBN_UTILS = {
     <div id="ordercapStickyBar" class="hidden no-print border-t border-teal-100/90 bg-gradient-to-r from-[#F0FDFA]/95 via-white/95 to-[#F0F9FF]/95">
       <div class="max-w-[1460px] mx-auto px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-1.5">
+          <!-- Warehouse Selector Pills: คลังทั้งหมด (407+408) / คลัง 407 ปกติ / คลัง 408 Online -->
+          <div class="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white border border-blue-200/90 shadow-xs">
+            <button type="button" onclick="setOcWarehouse('ALL')" id="ocWh-ALL" class="px-2.5 py-1 rounded-lg font-bold text-[11.5px] bg-blue-600 text-white shadow-xs transition whitespace-nowrap">🏭 คลังทั้งหมด (407+408)</button>
+            <button type="button" onclick="setOcWarehouse('407')" id="ocWh-407" class="px-2.5 py-1 rounded-lg font-bold text-[11.5px] text-slate-600 hover:bg-blue-50 transition whitespace-nowrap">📦 คลัง 407 ปกติ</button>
+            <button type="button" onclick="setOcWarehouse('408')" id="ocWh-408" class="px-2.5 py-1 rounded-lg font-bold text-[11.5px] text-slate-600 hover:bg-teal-50 transition whitespace-nowrap">🛒 คลัง 408 Online</button>
+          </div>
+          <span class="h-4 w-px bg-teal-200/90 mx-0.5 hidden sm:inline-block"></span>
           <button onclick="setOcMode('live')" id="ocMode-live" class="oc-mode-pill active">☁️ ข้อมูลจริง NetSuite</button>
-          <span class="text-[11px] text-slate-400 font-semibold ml-1 hidden sm:inline">หรือจำลอง:</span>
+          <span class="text-[11px] text-slate-400 font-semibold ml-0.5 hidden 2xl:inline">จำลอง:</span>
           <button onclick="setOcMode('normal')" id="ocMode-normal" class="oc-mode-pill">วันปกติ</button>
-          <button onclick="setOcMode('doubleDay')" id="ocMode-doubleDay" class="oc-mode-pill">🔥 แคมเปญ 11.11</button>
-          <button onclick="setOcMode('monthEnd')" id="ocMode-monthEnd" class="oc-mode-pill">📈 พีคสิ้นเดือน</button>
+          <button onclick="setOcMode('doubleDay')" id="ocMode-doubleDay" class="oc-mode-pill">🔥 11.11</button>
+          <button onclick="setOcMode('monthEnd')" id="ocMode-monthEnd" class="oc-mode-pill">📈 สิ้นเดือน</button>
           <button onclick="setOcMode('inboundSurge')" id="ocMode-inboundSurge" class="oc-mode-pill">🚛 ตู้เข้าหนัก</button>
         </div>
         <div class="flex flex-wrap items-center gap-1.5">
@@ -768,7 +784,7 @@ window.DBN_UTILS = {
       <!-- Live Data Source & Quick Sync Strip -->
       <div class="ct-card px-4 py-2.5 bg-gradient-to-r from-teal-50/90 via-white to-sky-50/90 border-teal-200/80 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-[10.5px] font-bold">PB 3PL · 407 &amp; 408</span>
+          <span id="ocWhBannerTag" class="px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-[10.5px] font-bold">PB 3PL · 407 &amp; 408</span>
           <span id="ocSourceNote" class="text-slate-700 font-medium">ฝั่งกำลังคนเชื่อมจาก Daily Tracking · ฝั่งออร์เดอร์ดึงจาก Item Fulfillment คลัง 407/408 (แยก B-Quik EDI ออก)</span>
         </div>
         <div class="no-print flex flex-wrap items-center gap-2">
@@ -899,17 +915,14 @@ window.DBN_UTILS = {
         </div>
       </section>
 
-      <!-- Row 4: Channel-Level Order vs Capacity Summary (BQ / Non-BQ / Online) -->
-      <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="ocChannelCards"></section>
-
-      <!-- Row 4.5: 2 NEW ANALYTICAL CHARTS (3-Group Order vs Cap + 7-Day Order Trend vs Working HC) -->
+      <!-- Row 4 (MOVED UP RIGHT AFTER TABLE 3): 2 ANALYTICAL CHARTS (3-Group Order vs Cap + Date-Range Order Trend vs Real Capacity & Working HC) -->
       <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <!-- New Chart A: Order vs Capacity by 3 Warehouse Groups -->
+        <!-- Chart A: Order vs Capacity by 3 Warehouse Groups -->
         <div class="ct-card p-5 lg:col-span-5 border-t-[3px] border-t-blue-500 flex flex-col">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
             <div>
               <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">WAREHOUSE GROUP CAPACITY</span>
-              <h2 class="text-sm font-bold text-slate-900">Order vs Capacity แยก 3 กลุ่มคลัง</h2>
+              <h2 id="ocChCompareTitle" class="text-sm font-bold text-slate-900">Order vs Capacity แยก 3 กลุ่มคลัง</h2>
               <p class="text-xs text-slate-500">เทียบ Capacity จากความเร็วจริงเฉลี่ยของคนกับออร์เดอร์เข้าจริง (แยก B-Quik EDI ชัดเจน)</p>
             </div>
             <span id="ocChCompareRateBadge" class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10.5px] font-bold tabular">407 · 408 · BQ</span>
@@ -917,16 +930,16 @@ window.DBN_UTILS = {
           <div class="h-64 flex-1"><canvas id="cOcChannelCompare"></canvas></div>
         </div>
 
-        <!-- New Chart B: 7-Day Order Trend (PB 407 / Online 408 / B-Quik Separate) vs Actual Working HC & Real Capacity -->
+        <!-- Chart B: Order Trend (7-Day or Selected Date Range) vs Real Capacity & Actual Working HC -->
         <div class="ct-card p-5 lg:col-span-7 border-t-[3px] border-t-teal-500 flex flex-col">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
             <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-teal-600">7-DAY ORDER TREND vs REAL CAPACITY &amp; MANPOWER</span>
-              <h2 class="text-sm font-bold text-slate-900">แนวโน้มออร์เดอร์ 7 วันย้อนหลัง เทียบขีดความสามารถและกำลังคนจริง</h2>
-              <p class="text-xs text-slate-500">แท่งซ้าย = PB (407+408) · เส้นประ = Capacity จริง PB (เฉลี่ย Handoff) · แท่งขวา = B-Quik · เส้นม่วง = กำลังคนจริง</p>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-teal-600">ORDER TREND vs REAL CAPACITY &amp; MANPOWER</span>
+              <h2 id="ocTrendTitle" class="text-sm font-bold text-slate-900">แนวโน้มออร์เดอร์ 7 วันย้อนหลัง เทียบขีดความสามารถและกำลังคนจริง</h2>
+              <p id="ocTrendSubtitle" class="text-xs text-slate-500">แท่งซ้าย = PB (407+408) · เส้นประ = Capacity จริง PB (เฉลี่ย Handoff) · แท่งขวา = B-Quik · เส้นม่วง = กำลังคนจริง</p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
-              <span id="ocTrend7dAvg" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-[10.5px] font-bold tabular">เฉลี่ย 7 วัน: -</span>
+              <span id="ocTrend7dAvg" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-[10.5px] font-bold tabular">เฉลี่ย: -</span>
               <select id="ocTrendMetric" onchange="renderOcTrend7dChart()" class="px-2 py-1 rounded-lg border border-teal-200 bg-white text-slate-700 text-[11px] font-bold cursor-pointer focus:outline-none focus:border-teal-500">
                 <option value="if">หน่วย: ใบ IF</option>
                 <option value="lines">หน่วย: SKU Lines</option>
@@ -936,6 +949,9 @@ window.DBN_UTILS = {
           <div class="h-64 flex-1"><canvas id="cOcTrend7d"></canvas></div>
         </div>
       </section>
+
+      <!-- Row 5: Channel-Level Order vs Capacity Summary Cards (Non-BQ / Online / BQ) -->
+      <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="ocChannelCards"></section>
 
       <!-- Row 5: Line-by-Line Auditable IF List Table (ตรงตามรายการในชีต Order_IF_List) -->
       <section class="ct-card p-5">
@@ -1790,8 +1806,12 @@ window.DBN_UTILS = {
         updateDashPresetButtons();
         setTimeout(() => renderDashboard(), 20);
       } else if (page === 'ordercap') {
-        const ocEl = document.getElementById('ocDate');
-        if (ocEl && !ocEl.value) ocEl.value = document.getElementById('appDate').value || todayISO();
+        const ocS = document.getElementById('ocStartDate');
+        const ocE = document.getElementById('ocEndDate');
+        const cur = document.getElementById('appDate').value || todayISO();
+        if (ocS && !ocS.value) ocS.value = cur;
+        if (ocE && !ocE.value) ocE.value = ocS ? ocS.value : cur;
+        updateOcPresetButtons();
         if (!ocManualHcOverride) syncOcHeadcountFromTracking(false);
         setTimeout(() => {
           renderOrderCapAll();
@@ -1925,12 +1945,16 @@ window.DBN_UTILS = {
       // ซิงก์ช่วงวันที่เริ่มต้นของหน้า Dashboard และ Order vs Cap ให้ตรงกับวันที่ HR เลือกใน Daily Tracking
       const dsEl = document.getElementById('dashStartDate');
       const deEl = document.getElementById('dashEndDate');
-      const ocEl = document.getElementById('ocDate');
+      const ocS = document.getElementById('ocStartDate');
+      const ocE = document.getElementById('ocEndDate');
       if (dsEl) dsEl.value = dateKey;
       if (deEl) deEl.value = dateKey;
-      if (ocEl) ocEl.value = dateKey;
+      if (ocS) ocS.value = dateKey;
+      if (ocE) ocE.value = dateKey;
       dashPresetMode = (dateKey === todayISO()) ? 'today' : 'custom';
+      ocPresetMode = (dateKey === todayISO()) ? 'today' : 'custom';
       updateDashPresetButtons();
+      updateOcPresetButtons();
       ocManualHcOverride = false;
       syncOcHeadcountFromTracking(false);
 
@@ -4169,29 +4193,234 @@ window.DBN_UTILS = {
       return buildDefaultRecords(false);
     }
 
+    let ocWarehouse = 'ALL'; // 'ALL' (407+408) | '407' (ปกติ Non-BQ) | '408' (Online)
+    let ocPresetMode = 'today';
+
+    function getOcDateRange() {
+      const def = document.getElementById('appDate')?.value || todayISO();
+      let start = document.getElementById('ocStartDate')?.value || def;
+      let end = document.getElementById('ocEndDate')?.value || start;
+      if (start > end) { const t = start; start = end; end = t; }
+      const pS = start.split('-').map(Number);
+      const pE = end.split('-').map(Number);
+      const calDays = Math.max(1, Math.round((new Date(pE[0], pE[1] - 1, pE[2]) - new Date(pS[0], pS[1] - 1, pS[2])) / 86400000) + 1);
+      const isRange = start !== end;
+      const thM = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+      const fmtTH = (iso) => {
+        const p = String(iso || '').split('-').map(Number);
+        return p.length === 3 ? `${p[2]} ${thM[p[1] - 1]}` : iso;
+      };
+      const label = isRange ? `${fmtTH(start)} – ${fmtTH(end)} (${calDays} วัน)` : start;
+      return { start, end, isRange, calDays, label, shortStart: fmtTH(start), shortEnd: fmtTH(end) };
+    }
+
+    function ocMatchesWarehouse(ch, loc) {
+      const c = String(ch || '').trim();
+      if (loc === '408') return c === 'Online';
+      if (loc === '407') return c === 'Non-BQ' || c === 'Over all';
+      // ALL (PB 3PL 407+408): ไม่นับทีม BQ เนื่องจากยอดออร์เดอร์ PB 3PL แยก B-Quik EDI ออกแล้ว
+      return c === 'Non-BQ' || c === 'Online' || c === 'Over all';
+    }
+
+    function getOcWarehouseLabel(loc) {
+      if (loc === '407') return 'คลัง 407 ปกติ (Non-BQ)';
+      if (loc === '408') return 'คลัง 408 Online';
+      return 'คลังทั้งหมด (407+408 PB)';
+    }
+
+    function updateOcPresetButtons() {
+      document.querySelectorAll('[data-oc-preset]').forEach(btn => {
+        const active = btn.getAttribute('data-oc-preset') === ocPresetMode;
+        btn.className = active
+          ? 'px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-teal-600 text-white transition whitespace-nowrap'
+          : 'px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-teal-800 hover:bg-teal-100 transition whitespace-nowrap';
+      });
+    }
+
+    function setOcPreset(preset) {
+      const base = todayISO();
+      let start = base, end = base;
+      if (preset === '7days') {
+        start = addDaysISO(base, -6);
+      } else if (preset === '14days') {
+        start = addDaysISO(base, -13);
+      } else if (preset === 'month') {
+        start = base.slice(0, 8) + '01';
+      }
+      const sEl = document.getElementById('ocStartDate');
+      const eEl = document.getElementById('ocEndDate');
+      if (sEl) sEl.value = start;
+      if (eEl) eEl.value = end;
+      ocPresetMode = preset;
+      updateOcPresetButtons();
+      onOcDateChange();
+    }
+
+    function onOcDateRangeChange(which) {
+      const sEl = document.getElementById('ocStartDate');
+      const eEl = document.getElementById('ocEndDate');
+      if (sEl && eEl && sEl.value && eEl.value && sEl.value > eEl.value) {
+        if (which === 'start') eEl.value = sEl.value;
+        else sEl.value = eEl.value;
+      }
+      ocPresetMode = (sEl?.value === todayISO() && eEl?.value === todayISO()) ? 'today' : 'custom';
+      updateOcPresetButtons();
+      onOcDateChange();
+    }
+
+    function setOcWarehouse(loc) {
+      ocWarehouse = (loc === '407' || loc === '408') ? loc : 'ALL';
+      ['ALL', '407', '408'].forEach(k => {
+        const btn = document.getElementById('ocWh-' + k);
+        if (!btn) return;
+        const active = (k === ocWarehouse);
+        if (active) {
+          const bg = k === '408' ? 'bg-teal-600' : 'bg-blue-600';
+          btn.className = `px-2.5 py-1 rounded-lg font-bold text-[11.5px] ${bg} text-white shadow-xs transition whitespace-nowrap`;
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg font-bold text-[11.5px] text-slate-600 hover:bg-blue-50 transition whitespace-nowrap';
+        }
+      });
+      const tag = document.getElementById('ocWhBannerTag');
+      if (tag) {
+        if (ocWarehouse === '407') { tag.textContent = 'คลัง 407 ปกติ (Non-BQ)'; tag.className = 'px-2.5 py-0.5 rounded-full bg-blue-600 text-white text-[10.5px] font-bold'; }
+        else if (ocWarehouse === '408') { tag.textContent = 'คลัง 408 Online'; tag.className = 'px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-[10.5px] font-bold'; }
+        else { tag.textContent = 'PB 3PL · 407 & 408'; tag.className = 'px-2.5 py-0.5 rounded-full bg-teal-600 text-white text-[10.5px] font-bold'; }
+      }
+      // ซิงก์ตัวกรองตาราง IF รายบรรทัดให้ตรงกับคลังที่เลือก
+      const ifFlt = document.getElementById('ocIfGroupFlt');
+      if (ifFlt) {
+        ifFlt.value = ocWarehouse === '407' ? 'NORMAL_407_PB' : ocWarehouse === '408' ? 'ONLINE_408' : 'PB';
+      }
+      ocManualHcOverride = false;
+      syncOcHeadcountFromTracking(false);
+      if (ocMode === 'live') {
+        applyOcLiveTotalsToRows();
+      } else {
+        applyOcSimOrdersToRows();
+      }
+      renderOrderCapAll();
+    }
+
+    function getOcActiveDayMult() {
+      const rng = getOcDateRange();
+      if (!rng.isRange) return 1;
+      if (ocMode === 'live' && ocLiveOrderData) {
+        const srvDays = ocLiveOrderData.activeDaysByLoc && Number(ocLiveOrderData.activeDaysByLoc[ocWarehouse]);
+        if (srvDays > 0) return srvDays;
+        if (Array.isArray(ocLiveOrderData.trend7d) && ocLiveOrderData.trend7d.length) {
+          let cnt = 0;
+          ocLiveOrderData.trend7d.forEach(item => {
+            if (!item.date || item.date < rng.start || item.date > rng.end) return;
+            const v = ocWarehouse === '407' ? (Number(item.pb407If) || 0)
+              : ocWarehouse === '408' ? (Number(item.online408If) || 0)
+              : ((Number(item.pb407If) || 0) + (Number(item.online408If) || 0));
+            if (v > 0) cnt++;
+          });
+          if (cnt > 0) return cnt;
+        }
+      }
+      return Math.min(31, rng.calDays);
+    }
+
+    function getOcEffectiveTotals() {
+      if (!ocLiveOrderData || !ocLiveOrderData.hasData) return null;
+      if (ocLiveOrderData.totalsByLoc && ocLiveOrderData.totalsByLoc[ocWarehouse]) {
+        return ocLiveOrderData.totalsByLoc[ocWarehouse];
+      }
+      if (ocWarehouse === 'ALL') return ocLiveOrderData.totals || null;
+      // Fallback คำนวณแยกรายคลังฝั่งหน้าเว็บ (ใช้ได้ทันทีแม้ยังไม่อัปเดต GAS)
+      const gKey = ocWarehouse === '408' ? 'ONLINE_408' : 'NORMAL_407_PB';
+      const g = ocLiveOrderData.groups ? ocLiveOrderData.groups[gKey] : null;
+      const inbLines = g ? (Number(g.inboundLines) || 0) : 0;
+      return {
+        rcv: inbLines,
+        put: inbLines,
+        de: ocWarehouse === '407' ? (Number(ocLiveOrderData.totals?.de) || 0) : 0,
+        flk: ocWarehouse === '407' ? (Number(ocLiveOrderData.totals?.flk) || 0) : (inbLines > 0 ? Math.max(1, Math.ceil(inbLines / 5)) : 0),
+        cs: g ? (Number(g.totalIf) || 0) : 0,
+        pck: g ? (Number(g.skuLines) || 0) : 0,
+        qc: g ? (Number(g.skuLines) || 0) : 0,
+        pak: g ? (Number(g.totalIf) || 0) : 0
+      };
+    }
+
+    function getOcEffectiveHourly() {
+      if (!ocLiveOrderData || !ocLiveOrderData.hasData) return null;
+      if (ocLiveOrderData.hourlyByLoc && ocLiveOrderData.hourlyByLoc[ocWarehouse]) {
+        return ocLiveOrderData.hourlyByLoc[ocWarehouse];
+      }
+      if (ocWarehouse === 'ALL') return ocLiveOrderData.hourlyByProc || null;
+      // Fallback แยกรายชั่วโมงจาก ifRows
+      const rows = Array.isArray(ocLiveOrderData.ifRows) ? ocLiveOrderData.ifRows : [];
+      const gKey = ocWarehouse === '408' ? 'ONLINE_408' : 'NORMAL_407_PB';
+      const out = {};
+      ['rcv','put','de','flk','cs','pck','qc','pak'].forEach(k => { out[k] = OC_WAVE_HOURS.map(() => 0); });
+      if (ocWarehouse === '407' && ocLiveOrderData.hourlyByProc) {
+        ['rcv','put','de','flk'].forEach(k => {
+          if (Array.isArray(ocLiveOrderData.hourlyByProc[k])) out[k] = ocLiveOrderData.hourlyByProc[k].slice();
+        });
+      }
+      rows.forEach(ir => {
+        if (ir.group !== gKey) return;
+        const idx = OC_WAVE_HOURS.indexOf(ir.hour);
+        if (idx < 0) return;
+        const ln = Number(ir.lines) || 0;
+        out.cs[idx] += 1; out.pak[idx] += 1; out.pck[idx] += ln; out.qc[idx] += ln;
+      });
+      return out;
+    }
+
+    function getOcEffectiveSimilan() {
+      if (!ocLiveOrderData || !ocLiveOrderData.hasData) return null;
+      if (ocLiveOrderData.similanByLoc && ocLiveOrderData.similanByLoc[ocWarehouse]) {
+        return ocLiveOrderData.similanByLoc[ocWarehouse];
+      }
+      if (ocWarehouse === 'ALL') return ocLiveOrderData.similanPB || null;
+      const gKey = ocWarehouse === '408' ? 'ONLINE_408' : 'NORMAL_407_PB';
+      const g = ocLiveOrderData.groups ? ocLiveOrderData.groups[gKey] : null;
+      if (!g) return null;
+      return {
+        totalIf: Number(g.totalIf) || 0,
+        apiSentIf: Number(g.apiSentIf) || 0,
+        waiting: Number(g.waitingIf) || 0,
+        picking: Number(g.pickingIf) || 0,
+        picked: Number(g.pickedIf) || 0,
+        packing: Number(g.packingIf) || 0,
+        packed: Number(g.packedIf) || 0
+      };
+    }
+
     function syncOcHeadcountFromTracking(showNotice) {
       if (!ocRows.length) return;
-      const dateKey = document.getElementById('ocDate')?.value || document.getElementById('appDate')?.value || todayISO();
+      const rng = getOcDateRange();
+      const dateKey = rng.end;
       const recs = getOcRecordsForDate(dateKey);
-      const activeEmp = (window.DBN_EMPLOYEES || []).filter(e => e.status === 'Active');
-      const working = recs.filter(isWorking);
-      const useActual = working.length > 0;
-      ocHcSourceLabel = useActual ? `เข้างานจริง Daily Tracking (${working.length} คน)` : `แผนฐาน FT+SUB FT (ยังไม่กรอกเข้างานวันนี้)`;
+      const activeEmp = (window.DBN_EMPLOYEES || []).filter(e => e.status === 'Active' && ocMatchesWarehouse(e.channel, ocWarehouse));
+      const workingAll = recs.filter(isWorking);
+      const useActual = workingAll.length > 0;
+      const workingWh = workingAll.filter(x => ocMatchesWarehouse(x.todayChannel, ocWarehouse));
+      const planWh = recs.filter(x => isPlanBase(x) && ocMatchesWarehouse(x.homeChannel, ocWarehouse));
+      const whShort = ocWarehouse === '407' ? 'คลัง 407' : ocWarehouse === '408' ? 'คลัง 408' : 'PB 407+408';
+
+      ocHcSourceLabel = useActual
+        ? `เข้างานจริง ${whShort} (${workingWh.length} คน)`
+        : `แผนฐาน ${whShort} (${planWh.length} คน · ไม่รวมทีม BQ)`;
       ocManualHcOverride = false;
 
       ocRows.forEach(r => {
         const def = OC_DEFAULT_DEFS.find(d => d.id === r.id);
         if (def) r.pool = activeEmp.filter(e => e[def.skill] === 1).length;
         if (useActual) {
-          r.hc = working.filter(x => x.todayProcess === r.proc).length;
+          r.hc = workingWh.filter(x => x.todayProcess === r.proc).length;
         } else {
-          r.hc = recs.filter(x => isPlanBase(x) && x.homeProcess === r.proc).length;
+          r.hc = planWh.filter(x => x.homeProcess === r.proc).length;
         }
       });
 
       if (showNotice) {
         renderOrderCapAll();
-        showToast(`↺ ซิงก์จำนวนคนจาก Daily Tracking (${dateKey}) แล้ว — ${ocHcSourceLabel}`);
+        showToast(`↺ ซิงก์จำนวนคน ${whShort} (${rng.label}) แล้ว — ${ocHcSourceLabel}`);
       }
     }
 
@@ -4199,6 +4428,24 @@ window.DBN_UTILS = {
       const sel = document.getElementById('ocWaveProcSelect');
       if (!sel) return;
       sel.innerHTML = ocRows.map(r => `<option value="${r.id}" ${r.id === ocSelectedWaveProc ? 'selected' : ''}>${r.name}</option>`).join('');
+    }
+
+    function applyOcSimOrdersToRows() {
+      const preset = OC_PRESETS[ocMode] || OC_PRESETS.normal;
+      const mult = preset.mult;
+      const dayMult = getOcActiveDayMult();
+      const whFactor = (id) => {
+        if (ocWarehouse === 'ALL') return 1;
+        if (ocWarehouse === '408') {
+          if (id === 'rcv' || id === 'put' || id === 'de' || id === 'flk') return 0;
+          return 0.42;
+        }
+        return (id === 'rcv' || id === 'put' || id === 'de' || id === 'flk') ? 1 : 0.58;
+      };
+      ocRows.forEach(r => {
+        const def = OC_DEFAULT_DEFS.find(d => d.id === r.id);
+        r.orders = def ? Math.round(def.simOrders * (mult[r.id] || 1) * whFactor(r.id) * dayMult) : 0;
+      });
     }
 
     function setOcMode(mode) {
@@ -4211,17 +4458,13 @@ window.DBN_UTILS = {
         applyOcLiveTotalsToRows();
         if (gsConfig.url && gsConfig.key) fetchOcOrdersFromGSheet(false);
       } else {
-        const mult = OC_PRESETS[mode].mult;
-        ocRows.forEach(r => {
-          const def = OC_DEFAULT_DEFS.find(d => d.id === r.id);
-          r.orders = def ? Math.round(def.simOrders * (mult[r.id] || 1)) : 0;
-        });
+        applyOcSimOrdersToRows();
       }
       renderOrderCapAll();
     }
 
     function applyOcLiveTotalsToRows() {
-      const t = (ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.totals) ? ocLiveOrderData.totals : null;
+      const t = getOcEffectiveTotals();
       ocRows.forEach(r => {
         r.orders = t ? (Number(t[r.id]) || 0) : 0;
       });
@@ -4236,6 +4479,7 @@ window.DBN_UTILS = {
         renderOrderCapAll();
         if (gsConfig.url && gsConfig.key) fetchOcOrdersFromGSheet(false);
       } else {
+        applyOcSimOrdersToRows();
         renderOrderCapAll();
       }
     }
@@ -4403,39 +4647,42 @@ window.DBN_UTILS = {
       showToast('↺ คืนค่า Std. Rate ตั้งต้นเรียบร้อย (กดปุ่มสีม่วงเพื่อกลับไปใช้ค่าเฉลี่ยจริงจาก Handoff ได้)');
     }
 
-    function computeOcRow(r) {
-      const capDay = r.hc * r.rate * 8;
-      const capOT = r.hc * r.rate * 10;
+    function computeOcRow(r, dayMult) {
+      const dm = Math.max(1, Number(dayMult) || 1);
+      const capDay = Math.round(r.hc * r.rate * 8 * dm);
+      const capOT = Math.round(r.hc * r.rate * 10 * dm);
       const reqHrs = r.rate > 0 ? r.orders / r.rate : 0;
-      const capHrs = r.hc * 8;
+      const capHrs = r.hc * 8 * dm;
       const util = capDay > 0 ? (r.orders / capDay) * 100 : (r.orders > 0 ? 999 : 0);
-      const reqHC = r.rate > 0 ? r.orders / (r.rate * 8) : 0;
+      const reqHC = r.rate > 0 ? r.orders / (r.rate * 8 * dm) : 0;
       const gapHC = r.hc - reqHC;
       const otHrsNeed = Math.max(0, reqHrs - capHrs);
-      return { ...r, capDay, capOT, reqHrs, capHrs, util, reqHC, gapHC, otHrsNeed };
+      return { ...r, capDay, capOT, reqHrs, capHrs, util, reqHC, gapHC, otHrsNeed, dayMult: dm };
     }
 
     function renderOrderCapAll() {
       if (!ocRows.length) initOcRows();
       const scope = document.getElementById('ocScope')?.value || 'ALL';
       const unitMode = document.getElementById('ocUnitMode')?.value || 'hours';
-      const computedAll = ocRows.map(computeOcRow);
+      const rng = getOcDateRange();
+      const dayMult = getOcActiveDayMult();
+      const computedAll = ocRows.map(r => computeOcRow(r, dayMult));
       const visible = scope === 'ALL' ? computedAll : computedAll.filter(r => r.group === scope);
 
       // Update Live Status Badge & Note
       const badgeEl = document.getElementById('ocLiveBadge');
       const noteEl = document.getElementById('ocSourceNote');
-      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const whLbl = getOcWarehouseLabel(ocWarehouse);
       if (badgeEl) {
         if (ocMode !== 'live') {
           badgeEl.className = 'px-3 py-1 rounded-full bg-indigo-600 text-white font-bold shadow-xs whitespace-nowrap';
-          badgeEl.textContent = `🧪 ${OC_PRESETS[ocMode]?.label || 'โหมดจำลอง'}`;
+          badgeEl.textContent = `🧪 ${OC_PRESETS[ocMode]?.label || 'โหมดจำลอง'}${rng.isRange ? ` (${dayMult} วัน)` : ''}`;
         } else if (ocLiveOrderData && ocLiveOrderData.hasData) {
           badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold shadow-xs whitespace-nowrap';
-          badgeEl.textContent = `🟢 ${ocLiveOrderData.source || 'NetSuite'} (${ocLiveOrderData.lastSyncedAt || dateKey})`;
+          badgeEl.textContent = `🟢 ${ocLiveOrderData.source || 'NetSuite'} (${ocLiveOrderData.lastSyncedAt || rng.end})`;
         } else if (gsConfig.url) {
           badgeEl.className = 'px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-xs whitespace-nowrap';
-          badgeEl.textContent = `⚠ ยังไม่พบรายการ IF วันที่ ${dateKey} ในชีต Order_IF_List`;
+          badgeEl.textContent = `⚠ ยังไม่พบรายการ IF ช่วง ${rng.label}`;
         } else {
           badgeEl.className = 'px-3 py-1 rounded-full bg-slate-600 text-white font-bold shadow-xs whitespace-nowrap';
           badgeEl.textContent = '● ยังไม่ได้เชื่อม Google Sheet (กดจำลอง หรือกรอกมือได้)';
@@ -4446,20 +4693,25 @@ window.DBN_UTILS = {
         const rateNote = chR.fromHandoff
           ? `ความเร็วจริง (${chR.basisLabel}): ${chR.ifPerPersonHr} ใบ/ชม. · ~${chR.linesPerPersonDay} Lines/คน/วัน`
           : `ความเร็วตามตาราง (~${chR.linesPerPersonDay} Lines/คน/วัน)`;
-        noteEl.textContent = `กำลังคน: ${ocManualHcOverride ? 'ปรับแก้เองชั่วคราว (Manual)' : ocHcSourceLabel} · ${rateNote} · วันที่ ${dateKey}`;
+        const periodTxt = rng.isRange ? `ช่วง ${rng.label} (คิด Cap ${dayMult} วันทำงาน)` : `วันที่ ${rng.end}`;
+        noteEl.textContent = `กำลังคน: ${ocManualHcOverride ? 'ปรับแก้เองชั่วคราว (Manual)' : ocHcSourceLabel} · ${rateNote} · ${periodTxt}`;
       }
 
-      // Similan WMS Live Progress Strip
+      // Similan WMS Live Progress Strip (กรองตามคลังที่เลือก)
       const simStrip = document.getElementById('ocSimilanStrip');
       if (simStrip) {
-        const sim = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.similanPB) ? ocLiveOrderData.similanPB : null;
+        const sim = (ocMode === 'live') ? getOcEffectiveSimilan() : null;
         const bqGrp = (ocLiveOrderData && ocLiveOrderData.groups && ocLiveOrderData.groups.BQUIK_EDI) ? ocLiveOrderData.groups.BQUIK_EDI : null;
-        if (sim) {
+        if (sim && (sim.totalIf > 0 || (bqGrp && bqGrp.totalIf > 0))) {
           simStrip.classList.remove('hidden');
           const donePct = sim.totalIf ? ((sim.packed / sim.totalIf) * 100).toFixed(1) : '0.0';
-          document.getElementById('ocSimTotal').textContent = `PB 3PL (407+408): ${sim.totalIf.toLocaleString()} IF`;
+          document.getElementById('ocSimTotal').textContent = `${whLbl}: ${sim.totalIf.toLocaleString()} IF`;
           document.getElementById('ocSimApi').textContent = `(ยิง API เข้า Similan ${sim.apiSentIf.toLocaleString()} IF)`;
-          document.getElementById('ocSimBqTag').textContent = `B-Quik EDI แยก Flow: ${(bqGrp ? bqGrp.totalIf : 0).toLocaleString()} IF (ไม่ปนในกราฟ PB)`;
+          const bqTagEl = document.getElementById('ocSimBqTag');
+          if (bqTagEl) {
+            bqTagEl.classList.toggle('hidden', ocWarehouse === '408');
+            bqTagEl.textContent = `B-Quik EDI แยก Flow: ${(bqGrp ? bqGrp.totalIf : 0).toLocaleString()} IF (ไม่ปนในกราฟ PB)`;
+          }
           document.getElementById('ocSimPills').innerHTML = `
             <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">⏳ รอหยิบ ${sim.waiting.toLocaleString()}</span>
             <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">📦 กำลังหยิบ ${sim.picking.toLocaleString()}</span>
@@ -4486,23 +4738,25 @@ window.DBN_UTILS = {
       const pbSkuCnt = Number(byId.pck?.orders) || 0;
       const inbGrCnt = Number(byId.de?.orders) || 0;
       const inbLinesCnt = Number(byId.rcv?.orders) || 0;
+      const rangeSuffix = dayMult > 1 ? ` <span class="text-teal-700 font-bold">(${dayMult} วัน)</span>` : '';
 
       document.getElementById('ocKpiReqHrs').textContent = `${Math.round(totReqHrs).toLocaleString()} ชม.งาน`;
       const reqUnitsEl = document.getElementById('ocKpiReqUnits');
       if (totOrders === 0) {
-        reqUnitsEl.innerHTML = 'ยังไม่มีออร์เดอร์เข้าวันนี้ (<b>0</b> ใบ IF · <b>0</b> SKU Lines)';
+        reqUnitsEl.innerHTML = `ยังไม่มีออร์เดอร์เข้า (${whLbl}) · <b>0</b> ใบ IF`;
       } else if (scope === 'Inbound') {
-        reqUnitsEl.innerHTML = `<b>${inbGrCnt.toLocaleString()}</b> ใบรับเข้า (GR) · <b>${inbLinesCnt.toLocaleString()}</b> Lines`;
+        reqUnitsEl.innerHTML = `<b>${inbGrCnt.toLocaleString()}</b> ใบรับเข้า (GR) · <b>${inbLinesCnt.toLocaleString()}</b> Lines${rangeSuffix}`;
       } else if (scope === 'CS') {
-        reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF (CS / Billing)`;
+        reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF (CS / Billing)${rangeSuffix}`;
       } else if (scope === 'Outbound') {
-        reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF · <b>${pbSkuCnt.toLocaleString()}</b> SKU Lines`;
+        reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF · <b>${pbSkuCnt.toLocaleString()}</b> SKU Lines${rangeSuffix}`;
       } else {
         reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF · <b>${pbSkuCnt.toLocaleString()}</b> SKU Lines`
-          + (inbLinesCnt > 0 ? ` <span class="text-slate-400">(รับเข้า ${inbLinesCnt.toLocaleString()} Lines)</span>` : '');
+          + (inbLinesCnt > 0 ? ` <span class="text-slate-400">(รับเข้า ${inbLinesCnt.toLocaleString()} Lines)</span>` : '')
+          + rangeSuffix;
       }
       document.getElementById('ocKpiCapHrs').textContent = `${Math.round(totCapHrs).toLocaleString()} ชม.คน`;
-      document.getElementById('ocKpiCapOT').innerHTML = `รวม OT สูงสุด (+2 ชม.): <b>${Math.round(totCapHrs * 1.25).toLocaleString()} ชม.</b>`;
+      document.getElementById('ocKpiCapOT').innerHTML = (dayMult > 1 ? `รวม ${dayMult} วัน · ` : '') + `รวม OT สูงสุด (+2 ชม.): <b>${Math.round(totCapHrs * 1.25).toLocaleString()} ชม.</b>`;
 
       document.getElementById('ocKpiUtilPct').textContent = `${avgUtil.toFixed(1)}%`;
       const tagEl = document.getElementById('ocKpiUtilTag');
@@ -4520,7 +4774,7 @@ window.DBN_UTILS = {
       topEl.className = overList.length ? 'mt-1.5 text-xs text-rose-600 font-semibold truncate' : 'mt-1.5 text-xs text-emerald-600 font-semibold';
 
       const gapEl = document.getElementById('ocKpiGapHC');
-      gapEl.textContent = `${totalGapHC >= 0 ? '+' : ''}${totalGapHC.toFixed(1)} คน`;
+      gapEl.textContent = `${totalGapHC >= 0 ? '+' : ''}${totalGapHC.toFixed(1)} คน${dayMult > 1 ? '/วัน' : ''}`;
       gapEl.className = totalGapHC < 0 ? 'mt-2 text-2xl font-extrabold text-rose-600' : 'mt-2 text-2xl font-extrabold text-emerald-600';
       document.getElementById('ocKpiGapNote').textContent = totalOTNeed > 0
         ? `จุดที่ล้นต้องใช้ OT รวม ~${Math.round(totalOTNeed)} ชม. (หรือโยกคนช่วย)`
@@ -4540,8 +4794,9 @@ window.DBN_UTILS = {
     }
 
     function renderOcChannelCompareChart() {
-      const dateKey = document.getElementById('ocDate')?.value || todayISO();
-      const recs = getOcRecordsForDate(dateKey);
+      const rng = getOcDateRange();
+      const dayMult = getOcActiveDayMult();
+      const recs = getOcRecordsForDate(rng.end);
       const workingAll = recs.filter(isWorking);
       const useActual = workingAll.length > 0;
       const chRates = getOcChannelRates();
@@ -4549,27 +4804,35 @@ window.DBN_UTILS = {
       const liveGroups = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
       const simMult = ocMode !== 'live' ? (OC_PRESETS[ocMode]?.chMult || { BQ: 0.94, 'Non-BQ': 0.98, Online: 0.92 }) : null;
 
+      const titleEl = document.getElementById('ocChCompareTitle');
+      if (titleEl) {
+        const baseT = ocWarehouse === '407' ? 'Order vs Capacity คลัง 407 (Non-BQ & B-Quik)'
+          : ocWarehouse === '408' ? 'Order vs Capacity คลัง 408 Online'
+          : 'Order vs Capacity แยก 3 กลุ่มคลัง';
+        titleEl.textContent = rng.isRange ? `${baseT} (${dayMult} วัน)` : baseT;
+      }
       const badgeEl = document.getElementById('ocChCompareRateBadge');
       if (badgeEl) {
         badgeEl.textContent = `ฐาน ${chRates.basisLabel}: ~${linesPerDay.toLocaleString()} Lines/คน/วัน`;
       }
 
-      const defs = [
-        { key: 'Non-BQ', grpKey: 'NORMAL_407_PB', label: 'คลัง 407 · Non-BQ (PB)', barColor: '#3B82F6' },
-        { key: 'Online', grpKey: 'ONLINE_408',    label: 'คลัง 408 · Online (PB)', barColor: '#14B8A6' },
-        { key: 'BQ',     grpKey: 'BQUIK_EDI',     label: 'คลัง 407 · B-Quik (แยก)', barColor: '#F59E0B' }
+      const allDefs = [
+        { key: 'Non-BQ', grpKey: 'NORMAL_407_PB', label: 'คลัง 407 · Non-BQ (PB)', barColor: '#3B82F6', loc: '407' },
+        { key: 'Online', grpKey: 'ONLINE_408',    label: 'คลัง 408 · Online (PB)', barColor: '#14B8A6', loc: '408' },
+        { key: 'BQ',     grpKey: 'BQUIK_EDI',     label: 'คลัง 407 · B-Quik (แยก)', barColor: '#F59E0B', loc: '407' }
       ];
+      const defs = ocWarehouse === 'ALL' ? allDefs : allDefs.filter(d => d.loc === ocWarehouse);
 
       const stats = defs.map(c => {
         const activeHC = recs.filter(r => r.homeChannel === c.key).length;
         const planHC   = recs.filter(r => isPlanBase(r) && r.homeChannel === c.key).length;
         const deployHC = useActual ? workingAll.filter(r => r.todayChannel === c.key).length : planHC;
-        const capLines = Math.round(deployHC * linesPerDay);
+        const capLines = Math.round(deployHC * linesPerDay * dayMult);
         const grp = liveGroups ? liveGroups[c.grpKey] : null;
         const lines = grp ? (Number(grp.skuLines) || 0) : (simMult ? Math.round(capLines * (simMult[c.key] || 0.9)) : 0);
         const totalIf = grp ? (Number(grp.totalIf) || 0) : 0;
         const loadPct = capLines > 0 ? +((lines / capLines) * 100).toFixed(1) : (lines > 0 ? 200 : 0);
-        const gapPpl = linesPerDay > 0 ? +((deployHC - (lines / linesPerDay)).toFixed(1)) : 0;
+        const gapPpl = (linesPerDay * dayMult) > 0 ? +((deployHC - (lines / (linesPerDay * dayMult))).toFixed(1)) : 0;
         return { ...c, activeHC, deployHC, capLines, lines, totalIf, loadPct, gapPpl };
       });
 
@@ -4578,9 +4841,9 @@ window.DBN_UTILS = {
         data: {
           labels: stats.map(s => s.label),
           datasets: [
-            { label: `Capacity จริง (${linesPerDay} Lines/คน/วัน)`, data: stats.map(s => s.capLines), backgroundColor: '#CBD5E1', borderRadius: 6, yAxisID: 'y' },
+            { label: `Capacity จริง (${dayMult > 1 ? `รวม ${dayMult} วัน · ` : ''}${linesPerDay} Lines/คน/วัน)`, data: stats.map(s => s.capLines), backgroundColor: '#CBD5E1', borderRadius: 6, yAxisID: 'y' },
             {
-              label: 'ออร์เดอร์เข้าจริง (SKU Lines)',
+              label: `ออร์เดอร์เข้าจริง${dayMult > 1 ? ` (รวม ${dayMult} วัน)` : ''} (SKU Lines)`,
               data: stats.map(s => s.lines),
               backgroundColor: stats.map(s => s.key === 'BQ' ? '#F59E0B' : (s.loadPct > 105 ? '#F43F5E' : s.barColor)),
               borderRadius: 6,
@@ -4615,8 +4878,8 @@ window.DBN_UTILS = {
                   const ifTxt = s.totalIf ? ` · ${s.totalIf.toLocaleString()} ใบ IF` : '';
                   return [
                     `กำลังคน: ${s.deployHC} / ${s.activeHC} Active${ifTxt}`,
-                    `ฐานความเร็ว: ${chRates.linesPerPersonHr} Lines/ชม. (${chRates.basisLabel})`,
-                    `% Load จริง: ${s.loadPct.toFixed(1)}% (ส่วนต่าง ${s.gapPpl >= 0 ? '+' : ''}${s.gapPpl} คน)`
+                    `ฐานความเร็ว: ${chRates.linesPerPersonHr} Lines/ชม. (${chRates.basisLabel})${dayMult > 1 ? ` × ${dayMult} วัน` : ''}`,
+                    `% Load จริง: ${s.loadPct.toFixed(1)}% (ส่วนต่าง ${s.gapPpl >= 0 ? '+' : ''}${s.gapPpl} คน/วัน)`
                   ];
                 }
               }
@@ -4632,7 +4895,7 @@ window.DBN_UTILS = {
     }
 
     function renderOcTrend7dChart() {
-      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const rng = getOcDateRange();
       const metric = document.getElementById('ocTrendMetric')?.value || 'if';
       const thDays = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
       const store = getStore();
@@ -4642,20 +4905,23 @@ window.DBN_UTILS = {
       const chRates = getOcChannelRates();
       const defaultRecs = buildDefaultRecords(false);
       const planTotalHC = defaultRecs.filter(isPlanBase).length || 66;
-      const planPbHC = defaultRecs.filter(r => isPlanBase(r) && (r.homeChannel === 'Non-BQ' || r.homeChannel === 'Online')).length || 29;
-      const pbShareRatio = planPbHC / planTotalHC;
+      const plan407HC = defaultRecs.filter(r => isPlanBase(r) && r.homeChannel === 'Non-BQ').length || 21;
+      const plan408HC = defaultRecs.filter(r => isPlanBase(r) && r.homeChannel === 'Online').length || 8;
+      const planSelHC = ocWarehouse === '407' ? plan407HC : ocWarehouse === '408' ? plan408HC : (plan407HC + plan408HC);
+      const selShareRatio = planSelHC / planTotalHC;
       const unitPerPersonDay = metric === 'lines' ? chRates.linesPerPersonDay : chRates.ifPerPersonDay;
 
-      // ใช้ข้อมูล 7 วันจริงจาก Google Sheet (Order_Trend_7D + Order_IF_List) ถ้ายังไม่มีสร้างกรอบ 7 วันเปล่า
+      // สร้างกรอบวันที่: ถ้าเลือกช่วงหลายวัน ใช้ start..end (สูงสุด 31 วัน) ถ้าเลือกวันเดียว แสดง 7 วันย้อนหลัง
       let rows7 = (ocLiveOrderData && Array.isArray(ocLiveOrderData.trend7d) && ocLiveOrderData.trend7d.length)
         ? ocLiveOrderData.trend7d
         : null;
 
       if (!rows7) {
         rows7 = [];
-        for (let off = 6; off >= 0; off--) {
-          const iso = addDaysISO(dateKey, -off);
-          const isCur = (iso === dateKey);
+        const loopDays = rng.isRange ? Math.min(31, rng.calDays) : 7;
+        for (let off = loopDays - 1; off >= 0; off--) {
+          const iso = addDaysISO(rng.end, -off);
+          const isCur = (iso === rng.end && !rng.isRange);
           const lg = (isCur && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
           rows7.push({
             date: iso,
@@ -4665,19 +4931,34 @@ window.DBN_UTILS = {
             pb407Lines: lg ? (lg.NORMAL_407_PB?.skuLines || 0) : 0,
             online408Lines: lg ? (lg.ONLINE_408?.skuLines || 0) : 0,
             bqLines: lg ? (lg.BQUIK_EDI?.skuLines || 0) : 0,
-            workingHC: null,
-            pbWorkingHC: null
+            workingHC: null, pbWorkingHC: null, hc407: null, hc408: null
           });
         }
       }
 
-      const labels = [], pb407Arr = [], on408Arr = [], bqArr = [], hcArr = [], pbCapArr = [], pbHcUsedArr = [];
-      let pbSum = 0, bqSum = 0, activeDays = 0;
+      const whNameShort = ocWarehouse === '407' ? 'คลัง 407 ปกติ' : ocWarehouse === '408' ? 'คลัง 408 Online' : 'PB (407+408)';
+      const titleEl = document.getElementById('ocTrendTitle');
+      if (titleEl) {
+        titleEl.textContent = rng.isRange
+          ? `แนวโน้มออร์เดอร์ช่วง ${rng.shortStart} – ${rng.shortEnd} (${rows7.length} วัน) · ${whNameShort}`
+          : `แนวโน้มออร์เดอร์ 7 วันย้อนหลัง (${whNameShort}) เทียบขีดความสามารถและกำลังคนจริง`;
+      }
+      const subEl = document.getElementById('ocTrendSubtitle');
+      if (subEl) {
+        subEl.textContent = ocWarehouse === '408'
+          ? 'แท่งเขียวมิ้นต์ = คลัง 408 Online · เส้นประแดง = Capacity จริง 408 (เฉลี่ย Handoff) · เส้นม่วง = กำลังคน 408 เข้างานจริง'
+          : ocWarehouse === '407'
+            ? 'แท่งน้ำเงิน = คลัง 407 ปกติ PB · เส้นประแดง = Capacity จริง 407 · แท่งส้ม = B-Quik แยก · เส้นม่วง = กำลังคน 407 เข้างานจริง'
+            : 'แท่งซ้าย = PB (407+408) · เส้นประแดง = Capacity จริง PB (เฉลี่ย Handoff) · แท่งขวา = B-Quik · เส้นม่วง = กำลังคนจริง';
+      }
+
+      const labels = [], pb407Arr = [], on408Arr = [], bqArr = [], hcArr = [], selCapArr = [], selHcUsedArr = [];
+      let selSum = 0, activeDays = 0;
 
       rows7.forEach(item => {
         const p = String(item.date || '').split('-').map(Number);
         const dt = (p.length === 3) ? new Date(p[0], p[1] - 1, p[2]) : new Date();
-        labels.push(item.date === todayISO() ? 'วันนี้' : `${thDays[dt.getDay()]} ${dt.getDate()}/${dt.getMonth() + 1}`);
+        labels.push(item.date === todayISO() ? 'วันนี้' : (rows7.length > 10 ? `${dt.getDate()}/${dt.getMonth() + 1}` : `${thDays[dt.getDay()]} ${dt.getDate()}/${dt.getMonth() + 1}`));
 
         const v407 = metric === 'lines' ? (Number(item.pb407Lines) || 0) : (Number(item.pb407If) || 0);
         const v408 = metric === 'lines' ? (Number(item.online408Lines) || 0) : (Number(item.online408If) || 0);
@@ -4686,97 +4967,115 @@ window.DBN_UTILS = {
         pb407Arr.push(v407);
         on408Arr.push(v408);
         bqArr.push(vBq);
-        if (v407 + v408 + vBq > 0) {
-          pbSum += (v407 + v408);
-          bqSum += vBq;
+        const selOrd = ocWarehouse === '407' ? v407 : ocWarehouse === '408' ? v408 : (v407 + v408);
+        if (selOrd > 0) {
+          selSum += selOrd;
           activeDays++;
         }
 
-        // กำลังคนเข้างานจริง (รวมทั้งหมด และเฉพาะทีม PB: Non-BQ + Online)
-        let hc = null, pbHc = null;
+        // กำลังคนเข้างานจริง (รวมทั้งหมด, 407 Non-BQ, 408 Online)
+        let totHc = null, c407 = null, c408 = null;
         if (publishedEntry && publishedEntry.date === item.date && Array.isArray(publishedEntry.records)) {
           const wList = publishedEntry.records.filter(isWorking);
           if (wList.length > 0 || publishedEntry.records.some(r => Boolean(r.attendance))) {
-            hc = wList.length;
-            pbHc = wList.filter(r => r.todayChannel === 'Non-BQ' || r.todayChannel === 'Online').length;
+            totHc = wList.length;
+            c407 = wList.filter(r => r.todayChannel === 'Non-BQ').length;
+            c408 = wList.filter(r => r.todayChannel === 'Online').length;
           }
         }
-        if (hc === null && store[item.date] && Array.isArray(store[item.date].records)) {
+        if (totHc === null && store[item.date] && Array.isArray(store[item.date].records)) {
           const wList = store[item.date].records.filter(isWorking);
           if (wList.length > 0 || store[item.date].records.some(r => Boolean(r.attendance))) {
-            hc = wList.length;
-            pbHc = wList.filter(r => r.todayChannel === 'Non-BQ' || r.todayChannel === 'Online').length;
+            totHc = wList.length;
+            c407 = wList.filter(r => r.todayChannel === 'Non-BQ').length;
+            c408 = wList.filter(r => r.todayChannel === 'Online').length;
           }
         }
-        if (hc === null && item.workingHC !== null && item.workingHC !== undefined) {
-          hc = Number(item.workingHC);
-          if (item.pbWorkingHC !== null && item.pbWorkingHC !== undefined && Number(item.pbWorkingHC) > 0) {
-            pbHc = Number(item.pbWorkingHC);
+        if (totHc === null && item.workingHC !== null && item.workingHC !== undefined) {
+          totHc = Number(item.workingHC);
+          if (item.hc407 !== null && item.hc407 !== undefined) c407 = Number(item.hc407);
+          if (item.hc408 !== null && item.hc408 !== undefined) c408 = Number(item.hc408);
+          if (c407 === null && c408 === null && item.pbWorkingHC !== null && item.pbWorkingHC !== undefined) {
+            c407 = Math.round(Number(item.pbWorkingHC) * (plan407HC / (plan407HC + plan408HC)));
+            c408 = Math.max(0, Number(item.pbWorkingHC) - c407);
           }
         }
-        if (hc === null && gsHist[item.date] && Number(gsHist[item.date].working) > 0) {
-          hc = Number(gsHist[item.date].working);
+        if (totHc === null && gsHist[item.date] && Number(gsHist[item.date].working) > 0) {
+          totHc = Number(gsHist[item.date].working);
         }
-        hcArr.push(hc);
 
-        // คำนวณ Capacity จริงของทีม PB (Non-BQ + Online) ด้วยค่าเฉลี่ยผลงานจริงจาก Handoff
-        const effPbHc = (pbHc !== null && pbHc > 0)
-          ? pbHc
-          : (hc !== null && hc > 0 ? Math.max(1, Math.round(hc * pbShareRatio)) : planPbHC);
-        pbHcUsedArr.push(effPbHc);
-        pbCapArr.push(Math.round(effPbHc * unitPerPersonDay));
+        const lineHc = ocWarehouse === '407'
+          ? (c407 !== null ? c407 : (totHc !== null ? Math.round(totHc * selShareRatio) : null))
+          : ocWarehouse === '408'
+            ? (c408 !== null ? c408 : (totHc !== null ? Math.round(totHc * selShareRatio) : null))
+            : totHc;
+        hcArr.push(lineHc);
+
+        const effSelHc = ocWarehouse === '407'
+          ? (c407 !== null && c407 > 0 ? c407 : (totHc !== null && totHc > 0 ? Math.max(1, Math.round(totHc * selShareRatio)) : plan407HC))
+          : ocWarehouse === '408'
+            ? (c408 !== null && c408 > 0 ? c408 : (totHc !== null && totHc > 0 ? Math.max(1, Math.round(totHc * selShareRatio)) : plan408HC))
+            : ((c407 !== null || c408 !== null) && ((c407 || 0) + (c408 || 0) > 0)
+                ? ((c407 || 0) + (c408 || 0))
+                : (totHc !== null && totHc > 0 ? Math.max(1, Math.round(totHc * selShareRatio)) : planSelHC));
+        selHcUsedArr.push(effSelHc);
+        selCapArr.push(Math.round(effSelHc * unitPerPersonDay));
       });
 
       const unitLbl = metric === 'lines' ? 'Lines' : 'IF';
       const avgEl = document.getElementById('ocTrend7dAvg');
       if (avgEl) {
         avgEl.textContent = activeDays
-          ? `เฉลี่ย ${activeDays} วัน PB: ${Math.round(pbSum / activeDays).toLocaleString()} ${unitLbl}/วัน · Cap จริง ~${Math.round(planPbHC * unitPerPersonDay).toLocaleString()}`
-          : 'ยังไม่มีข้อมูลย้อนหลัง 7 วัน (กดดึง NetSuite ล่าสุด)';
+          ? `เฉลี่ย ${activeDays} วัน (${whNameShort}): ${Math.round(selSum / activeDays).toLocaleString()} ${unitLbl}/วัน · Cap ~${Math.round(planSelHC * unitPerPersonDay).toLocaleString()}`
+          : 'ยังไม่มีข้อมูลในช่วงวันที่เลือก (กดดึง NetSuite ล่าสุด)';
       }
+
+      const datasets = [];
+      if (ocWarehouse === 'ALL' || ocWarehouse === '407') {
+        datasets.push({ label: `คลัง 407 ปกติ PB (${unitLbl})`, data: pb407Arr, backgroundColor: '#3B82F6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 3 });
+      }
+      if (ocWarehouse === 'ALL' || ocWarehouse === '408') {
+        datasets.push({ label: `คลัง 408 Online PB (${unitLbl})`, data: on408Arr, backgroundColor: '#14B8A6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 3 });
+      }
+      if (ocWarehouse === 'ALL' || ocWarehouse === '407') {
+        datasets.push({ label: `B-Quik EDI แยก (${unitLbl})`, data: bqArr, backgroundColor: 'rgba(245, 158, 11, 0.72)', borderColor: '#D97706', borderWidth: 1, borderRadius: 4, stack: 'bq', yAxisID: 'y', order: 3 });
+      }
+      datasets.push({
+        label: `Capacity จริง ${whNameShort} (${chRates.basisLabel})`,
+        data: selCapArr,
+        type: 'line',
+        stack: 'cap',
+        borderColor: '#E11D48',
+        backgroundColor: 'rgba(225, 29, 72, 0.08)',
+        borderDash: [6, 4],
+        borderWidth: 2.2,
+        pointRadius: rows7.length > 14 ? 2 : 3.5,
+        pointBackgroundColor: '#FFFFFF',
+        pointBorderColor: '#E11D48',
+        pointBorderWidth: 2,
+        tension: 0.15,
+        yAxisID: 'y',
+        order: 1
+      });
+      datasets.push({
+        label: ocWarehouse === 'ALL' ? 'กำลังคนเข้างานจริงรวม (คน)' : `กำลังคน ${whNameShort} เข้างานจริง (คน)`,
+        data: hcArr,
+        type: 'line',
+        borderColor: '#7C3AED',
+        backgroundColor: '#FFFFFF',
+        borderWidth: 2.8,
+        pointRadius: rows7.length > 14 ? 3 : 5,
+        pointBorderColor: '#7C3AED',
+        pointBorderWidth: 2.2,
+        spanGaps: true,
+        tension: 0.3,
+        yAxisID: 'y1',
+        order: 0
+      });
 
       makeDashChart('cOcTrend7d', {
         type: 'bar',
-        data: {
-          labels,
-          datasets: [
-            { label: `คลัง 407 ปกติ PB (${unitLbl})`, data: pb407Arr, backgroundColor: '#3B82F6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 3 },
-            { label: `คลัง 408 Online PB (${unitLbl})`, data: on408Arr, backgroundColor: '#14B8A6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 3 },
-            { label: `B-Quik EDI แยก (${unitLbl})`, data: bqArr, backgroundColor: 'rgba(245, 158, 11, 0.72)', borderColor: '#D97706', borderWidth: 1, borderRadius: 4, stack: 'bq', yAxisID: 'y', order: 3 },
-            {
-              label: `Capacity จริง PB (${chRates.basisLabel})`,
-              data: pbCapArr,
-              type: 'line',
-              stack: 'cap',
-              borderColor: '#E11D48',
-              backgroundColor: 'rgba(225, 29, 72, 0.08)',
-              borderDash: [6, 4],
-              borderWidth: 2.2,
-              pointRadius: 3.5,
-              pointBackgroundColor: '#FFFFFF',
-              pointBorderColor: '#E11D48',
-              pointBorderWidth: 2,
-              tension: 0.15,
-              yAxisID: 'y',
-              order: 1
-            },
-            {
-              label: 'กำลังคนเข้างานจริงรวม (คน)',
-              data: hcArr,
-              type: 'line',
-              borderColor: '#7C3AED',
-              backgroundColor: '#FFFFFF',
-              borderWidth: 3,
-              pointRadius: 5,
-              pointBorderColor: '#7C3AED',
-              pointBorderWidth: 2.5,
-              spanGaps: true,
-              tension: 0.3,
-              yAxisID: 'y1',
-              order: 0
-            }
-          ]
-        },
+        data: { labels, datasets },
         options: {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
@@ -4787,23 +5086,25 @@ window.DBN_UTILS = {
                 afterBody: (items) => {
                   const idx = items[0]?.dataIndex;
                   if (idx === undefined) return '';
-                  const pbTot = (pb407Arr[idx] || 0) + (on408Arr[idx] || 0);
-                  const capVal = pbCapArr[idx] || 0;
-                  const pbHcVal = pbHcUsedArr[idx] || planPbHC;
-                  const loadPct = capVal > 0 ? ((pbTot / capVal) * 100).toFixed(0) : '0';
-                  const statusTxt = pbTot === 0 ? '' : (pbTot > capVal ? ' ⚠ เกินกำลังคน' : ' ✓ รองรับได้');
+                  const selTot = ocWarehouse === '407' ? (pb407Arr[idx] || 0)
+                    : ocWarehouse === '408' ? (on408Arr[idx] || 0)
+                    : ((pb407Arr[idx] || 0) + (on408Arr[idx] || 0));
+                  const capVal = selCapArr[idx] || 0;
+                  const hcVal = selHcUsedArr[idx] || planSelHC;
+                  const loadPct = capVal > 0 ? ((selTot / capVal) * 100).toFixed(0) : '0';
+                  const statusTxt = selTot === 0 ? '' : (selTot > capVal ? ' ⚠ เกินกำลังคน' : ' ✓ รองรับได้');
                   return [
-                    `รวม PB 3PL (407+408): ${pbTot.toLocaleString()} ${unitLbl}`,
-                    `Capacity จริง PB (${pbHcVal} คน × ${unitPerPersonDay} ${unitLbl}/วัน): ${capVal.toLocaleString()} ${unitLbl} (${loadPct}%${statusTxt})`
+                    `ยอด ${whNameShort}: ${selTot.toLocaleString()} ${unitLbl}`,
+                    `Capacity จริง (${hcVal} คน × ${unitPerPersonDay} ${unitLbl}/วัน): ${capVal.toLocaleString()} ${unitLbl} (${loadPct}%${statusTxt})`
                   ];
                 }
               }
             }
           },
           scales: {
-            x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'Noto Sans Thai', weight: '600', size: 10.5 } } },
+            x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'Noto Sans Thai', weight: '600', size: rows7.length > 14 ? 9.5 : 10.5 } } },
             y: { stacked: true, beginAtZero: true, grid: { color: '#E6F4F0' }, title: { display: true, text: `ปริมาณออร์เดอร์ / Capacity (${unitLbl})`, font: { family: 'Noto Sans Thai', size: 10.5 } } },
-            y1: { position: 'right', beginAtZero: true, suggestedMax: 90, grid: { display: false }, ticks: { color: '#7C3AED' }, title: { display: true, text: 'กำลังคนจริง (คน)', color: '#7C3AED', font: { family: 'Noto Sans Thai', size: 10.5 } } }
+            y1: { position: 'right', beginAtZero: true, suggestedMax: ocWarehouse === '408' ? 16 : ocWarehouse === '407' ? 40 : 90, grid: { display: false }, ticks: { color: '#7C3AED' }, title: { display: true, text: 'กำลังคนจริง (คน)', color: '#7C3AED', font: { family: 'Noto Sans Thai', size: 10.5 } } }
           }
         }
       });
@@ -4852,27 +5153,30 @@ window.DBN_UTILS = {
       if (selEl && selEl.value) ocSelectedWaveProc = selEl.value;
       const rawRow = ocRows.find(x => x.id === ocSelectedWaveProc) || ocRows[5] || ocRows[0];
       if (!rawRow) return;
-      const r = computeOcRow(rawRow);
-      document.getElementById('ocWaveTitle').textContent = `2. จังหวะออร์เดอร์เข้ารายชั่วโมง vs Capacity: ${r.short}`;
+      const dayMult = getOcActiveDayMult();
+      const r = computeOcRow(rawRow, dayMult);
+      const whTag = ocWarehouse === '407' ? ' (คลัง 407)' : ocWarehouse === '408' ? ' (คลัง 408)' : '';
+      document.getElementById('ocWaveTitle').textContent = `2. จังหวะออร์เดอร์เข้ารายชั่วโมง vs Capacity: ${r.short}${whTag}`;
 
-      const hasRealHourly = ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.hourlyByProc && Array.isArray(ocLiveOrderData.hourlyByProc[r.id]);
-      const realArr = hasRealHourly ? ocLiveOrderData.hourlyByProc[r.id].map(v => Number(v) || 0) : null;
+      const effHourly = ocMode === 'live' ? getOcEffectiveHourly() : null;
+      const hasRealHourly = Boolean(effHourly && Array.isArray(effHourly[r.id]));
+      const realArr = hasRealHourly ? effHourly[r.id].map(v => Number(v) || 0) : null;
       const realSum = realArr ? realArr.reduce((a, b) => a + b, 0) : 0;
-      const useRealHourly = hasRealHourly && realSum === r.orders;
+      const useRealHourly = hasRealHourly && realSum > 0 && realSum === r.orders;
 
       const srcTagEl = document.getElementById('ocWaveSourceTag');
       if (srcTagEl) {
         srcTagEl.textContent = useRealHourly
-          ? 'DRILL-DOWN • ข้อมูลจริงรายชั่วโมงจาก NETSUITE (08:00–19:00)'
-          : 'DRILL-DOWN • โปรไฟล์รายชั่วโมงประมาณการ (08:00–19:00)';
+          ? `DRILL-DOWN • ข้อมูลจริงรายชั่วโมงจาก NETSUITE (${dayMult > 1 ? `รวม ${dayMult} วัน · ` : ''}08:00–19:00)`
+          : `DRILL-DOWN • โปรไฟล์รายชั่วโมงประมาณการ (${dayMult > 1 ? `รวม ${dayMult} วัน · ` : ''}08:00–19:00)`;
       }
 
       const weights = OC_WAVE_PROFILES[r.group] || OC_WAVE_PROFILES.Outbound;
       const hourlyOrders = useRealHourly ? realArr : weights.map(w => Math.round(r.orders * w));
       const hourlyCap = OC_WAVE_HOURS.map((_, idx) => {
-        if (idx === 4) return Math.round(r.hc * r.rate * 0.35);
-        if (idx >= 9) return Math.round(r.hc * r.rate * 0.60);
-        return r.hc * r.rate;
+        if (idx === 4) return Math.round(r.hc * r.rate * 0.35 * dayMult);
+        if (idx >= 9) return Math.round(r.hc * r.rate * 0.60 * dayMult);
+        return Math.round(r.hc * r.rate * dayMult);
       });
 
       const maxVal = Math.max(...hourlyOrders);
@@ -4881,12 +5185,12 @@ window.DBN_UTILS = {
 
       document.getElementById('ocWaveInsight').innerHTML = maxVal > 0 ? `
         <div class="flex flex-wrap justify-between gap-2">
-          <span><b>Peak สูงสุดเวลา ${OC_WAVE_HOURS[peakIdx]}:</b> ${maxVal.toLocaleString()} ${r.unit}/ชม. (Cap ปกติ ${(r.hc * r.rate).toLocaleString()}/ชม.)</span>
+          <span><b>Peak สูงสุดเวลา ${OC_WAVE_HOURS[peakIdx]}:</b> ${maxVal.toLocaleString()} ${r.unit}/ชม. (Cap ปกติ ${Math.round(r.hc * r.rate * dayMult).toLocaleString()}/ชม.)</span>
           <span class="${overloadHrs > 0 ? 'text-rose-600 font-bold' : 'text-emerald-700 font-bold'}">
             ${overloadHrs > 0 ? `⚠ ล้นขีดความสามารถ ${overloadHrs} ช่วงชั่วโมง` : '✓ รองรับได้ตลอดวัน'}
           </span>
         </div>
-      ` : `<div class="text-slate-500">ยังไม่มีปริมาณออร์เดอร์ในกระบวนการ ${r.short} สำหรับวันนี้ (กด "🔄 ดึง NetSuite ล่าสุด" หรือเลือกโหมดจำลองด้านบนได้)</div>`;
+      ` : `<div class="text-slate-500">ยังไม่มีปริมาณออร์เดอร์ในกระบวนการ ${r.short}${whTag} สำหรับช่วงวันที่เลือก</div>`;
 
       makeDashChart('cOcWave', {
         type: 'bar',
@@ -4894,7 +5198,7 @@ window.DBN_UTILS = {
           labels: OC_WAVE_HOURS,
           datasets: [
             { label: `ออร์เดอร์เข้า (${r.unit}/ชม.)`, data: hourlyOrders, backgroundColor: hourlyOrders.map((v, i) => v > hourlyCap[i] ? 'rgba(225,29,72,0.85)' : 'rgba(13,148,136,0.82)'), borderRadius: 4 },
-            { label: `Capacity ทีม (${r.hc} คน)`, data: hourlyCap, type: 'line', borderColor: '#0B2545', borderWidth: 2, borderDash: [5, 3], stepped: true, pointRadius: 0 }
+            { label: `Capacity ทีม (${r.hc} คน${dayMult > 1 ? ` × ${dayMult} วัน` : ''})`, data: hourlyCap, type: 'line', borderColor: '#0B2545', borderWidth: 2, borderDash: [5, 3], stepped: true, pointRadius: 0 }
           ]
         },
         options: {
@@ -4955,8 +5259,9 @@ window.DBN_UTILS = {
     }
 
     function renderOcChannelCards() {
-      const dateKey = document.getElementById('ocDate')?.value || todayISO();
-      const recs = getOcRecordsForDate(dateKey);
+      const rng = getOcDateRange();
+      const dayMult = getOcActiveDayMult();
+      const recs = getOcRecordsForDate(rng.end);
       const workingAll = recs.filter(isWorking);
       const useActual = workingAll.length > 0;
       const chRates = getOcChannelRates();
@@ -4964,22 +5269,27 @@ window.DBN_UTILS = {
       const liveGroups = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
       const simMult = ocMode !== 'live' ? (OC_PRESETS[ocMode]?.chMult || { BQ: 0.94, 'Non-BQ': 0.98, Online: 0.92 }) : null;
 
-      const chDefs = [
-        { key: 'Non-BQ', grpKey: 'NORMAL_407_PB', label: 'คลัง 407 · Non-BQ (PB 3PL)', subTag: 'ไม่รวม B-Quik EDI', accent: 'border-t-4 border-t-blue-500', segOrder: ['SalesOrd','PTG','TO','VR'] },
-        { key: 'Online', grpKey: 'ONLINE_408',    label: 'คลัง 408 · Online (PB 3PL)', subTag: 'Shopee / Lazada / TikTok', accent: 'border-t-4 border-t-teal-500', segOrder: ['Shopee','Lazada','TikTok','Other'] },
-        { key: 'BQ',     grpKey: 'BQUIK_EDI',     label: 'คลัง 407 · B-Quik (EDI แยก Flow)', subTag: 'แสดงแยกซีรีส์ ไม่ปนยอด PB 3PL', accent: 'border-t-4 border-t-amber-500', segOrder: ['B-Quik EDI'] }
+      const allDefs = [
+        { key: 'Non-BQ', grpKey: 'NORMAL_407_PB', loc: '407', label: 'คลัง 407 · Non-BQ (PB 3PL)', subTag: 'ไม่รวม B-Quik EDI', accent: 'border-t-4 border-t-blue-500', segOrder: ['SalesOrd','PTG','TO','VR'] },
+        { key: 'Online', grpKey: 'ONLINE_408',    loc: '408', label: 'คลัง 408 · Online (PB 3PL)', subTag: 'Shopee / Lazada / TikTok', accent: 'border-t-4 border-t-teal-500', segOrder: ['Shopee','Lazada','TikTok','Other'] },
+        { key: 'BQ',     grpKey: 'BQUIK_EDI',     loc: '407', label: 'คลัง 407 · B-Quik (EDI แยก Flow)', subTag: 'แสดงแยกซีรีส์ ไม่ปนยอด PB 3PL', accent: 'border-t-4 border-t-amber-500', segOrder: ['B-Quik EDI'] }
       ];
+      const chDefs = ocWarehouse === 'ALL' ? allDefs : allDefs.filter(d => d.loc === ocWarehouse);
+      const cardsEl = document.getElementById('ocChannelCards');
+      if (cardsEl) {
+        cardsEl.className = chDefs.length === 1 ? 'grid grid-cols-1 gap-4' : chDefs.length === 2 ? 'grid grid-cols-1 md:grid-cols-2 gap-4' : 'grid grid-cols-1 md:grid-cols-3 gap-4';
+      }
 
-      document.getElementById('ocChannelCards').innerHTML = chDefs.map(c => {
+      cardsEl.innerHTML = chDefs.map(c => {
         const activeHC = recs.filter(r => r.homeChannel === c.key).length;
         const planHC   = recs.filter(r => isPlanBase(r) && r.homeChannel === c.key).length;
         const deployHC = useActual ? workingAll.filter(r => r.todayChannel === c.key).length : planHC;
-        const capLines = Math.round(deployHC * linesPerDay);
+        const capLines = Math.round(deployHC * linesPerDay * dayMult);
         const grp = liveGroups ? liveGroups[c.grpKey] : null;
         const orderCnt = grp ? (Number(grp.skuLines) || 0) : (simMult ? Math.round(capLines * (simMult[c.key] || 0.9)) : 0);
         const loadPct  = capLines > 0 ? (orderCnt / capLines) * 100 : (orderCnt > 0 ? 999 : 0);
         const over     = loadPct > 100;
-        const reqHC    = linesPerDay > 0 ? (orderCnt / linesPerDay) : 0;
+        const reqHC    = (linesPerDay * dayMult) > 0 ? (orderCnt / (linesPerDay * dayMult)) : 0;
         const gapPpl   = Math.round((deployHC - reqHC) * 10) / 10;
 
         let extraHtml = '';
@@ -5004,13 +5314,13 @@ window.DBN_UTILS = {
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="font-bold text-sm text-slate-900">${c.label}</div>
-                <div class="text-[10.5px] text-slate-400 font-medium">${c.subTag}</div>
+                <div class="text-[10.5px] text-slate-400 font-medium">${c.subTag}${dayMult > 1 ? ` · รวม ${dayMult} วัน` : ''}</div>
               </div>
               <span class="px-2 py-0.5 rounded-full text-xs font-bold shrink-0 ${orderCnt === 0 ? 'bg-slate-100 text-slate-500' : over ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'}">${loadPct > 500 ? '>500' : loadPct.toFixed(0)}% Load</span>
             </div>
             <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">${useActual ? 'เข้างานจริง' : 'แผนฐาน FT'}</div><div class="font-extrabold text-slate-900 text-sm">${deployHC} <span class="text-[10px] font-normal text-slate-400">/ ${activeHC}</span></div></div>
-              <div class="p-2 rounded-xl bg-slate-50" title="คำนวณจาก ${deployHC} คน × ${linesPerDay} Lines/คน/วัน (${chRates.basisLabel})"><div class="text-slate-400">Cap (${linesPerDay}/คน)</div><div class="font-extrabold text-slate-900 text-sm">${capLines.toLocaleString()}</div></div>
+              <div class="p-2 rounded-xl bg-slate-50" title="คำนวณจาก ${deployHC} คน × ${linesPerDay} Lines/คน/วัน${dayMult > 1 ? ` × ${dayMult} วัน` : ''} (${chRates.basisLabel})"><div class="text-slate-400">Cap (${linesPerDay}/คน${dayMult > 1 ? `×${dayMult}ว.` : ''})</div><div class="font-extrabold text-slate-900 text-sm">${capLines.toLocaleString()}</div></div>
               <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">SKU Lines</div><div class="font-extrabold ${over ? 'text-rose-600' : 'text-teal-700'} text-sm">${orderCnt.toLocaleString()}</div></div>
             </div>
             ${extraHtml}
@@ -5018,8 +5328,8 @@ window.DBN_UTILS = {
               ${orderCnt === 0
                 ? 'ยังไม่มีออร์เดอร์เข้าในกลุ่มนี้'
                 : over
-                  ? `⚠ ขาดกำลังคนประมาณ ${Math.abs(gapPpl)} คน (แนะนำโยก Multi-skill หรือเรียก SUB PT)`
-                  : `✓ รองรับออร์เดอร์ได้ (มี Buffer ~${gapPpl} คน)`}
+                  ? `⚠ ขาดกำลังคนประมาณ ${Math.abs(gapPpl)} คน${dayMult > 1 ? '/วัน' : ''} (แนะนำโยก Multi-skill หรือเรียก SUB PT)`
+                  : `✓ รองรับออร์เดอร์ได้ (มี Buffer ~${gapPpl} คน${dayMult > 1 ? '/วัน' : ''})`}
             </div>
           </div>
         `;
@@ -5176,9 +5486,9 @@ window.DBN_UTILS = {
         if (!silent) showToast('⚠ กรุณาเชื่อมต่อ Google Sheet ในเมนู ⋯ -> Sync ข้อมูล Master Data ก่อน');
         return;
       }
-      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const rng = getOcDateRange();
       try {
-        const reqUrl = `${gsConfig.url}?action=getOrders&key=${encodeURIComponent(gsConfig.key)}&date=${encodeURIComponent(dateKey)}`;
+        const reqUrl = `${gsConfig.url}?action=getOrders&key=${encodeURIComponent(gsConfig.key)}&startDate=${encodeURIComponent(rng.start)}&endDate=${encodeURIComponent(rng.end)}&date=${encodeURIComponent(rng.end)}`;
         const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
         const json = await res.json();
         if (json && json.ok) {
@@ -5206,9 +5516,9 @@ window.DBN_UTILS = {
       const btn = document.getElementById('btnOcSyncNS');
       const origHtml = btn ? btn.innerHTML : '';
       if (btn) { btn.disabled = true; btn.innerHTML = '<span>⏳</span><span>กำลังดึง NetSuite...</span>'; }
-      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const rng = getOcDateRange();
       try {
-        const reqUrl = `${gsConfig.url}?action=syncNetSuiteNow&key=${encodeURIComponent(gsConfig.key)}&date=${encodeURIComponent(dateKey)}`;
+        const reqUrl = `${gsConfig.url}?action=syncNetSuiteNow&key=${encodeURIComponent(gsConfig.key)}&startDate=${encodeURIComponent(rng.start)}&endDate=${encodeURIComponent(rng.end)}&date=${encodeURIComponent(rng.end)}`;
         const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
         const json = await res.json();
         if (!json.ok) throw new Error(json.error || 'ดึงยอดจาก NetSuite ไม่สำเร็จ');
@@ -5234,8 +5544,9 @@ window.DBN_UTILS = {
         showToast('⚠ กรุณาเชื่อมต่อ Google Sheet Web App URL ก่อนบันทึก');
         return;
       }
-      const dateKey = document.getElementById('ocDate')?.value || todayISO();
-      const rowObj = { hour: '08:00', channel: 'Over all' };
+      const rng = getOcDateRange();
+      const dateKey = rng.end;
+      const rowObj = { hour: '08:00', channel: ocWarehouse === '408' ? 'Online' : ocWarehouse === '407' ? 'Non-BQ' : 'Over all' };
       ocRows.forEach(r => { rowObj[r.id] = Number(r.orders) || 0; });
       const btn = document.getElementById('btnOcSaveOrders');
       const orig = btn ? btn.textContent : '';
