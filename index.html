@@ -1352,10 +1352,12 @@ window.DBN_UTILS = {
           level: e.level,
           pos: e.pos,
           dept: e.dept,
+          section: e.section || '',
           aff: e.aff,
           vendor: e.vendor,
           empType: e.empType,
           homeChannel: e.channel,
+          subChannel: e.subChannel || e.channel,
           homeProcess: homeProc,
           isWalkIn: Boolean(e.isCustom),
           attendance: 'Present',
@@ -1497,11 +1499,47 @@ window.DBN_UTILS = {
         if (e.id) byId[String(e.id).trim()] = e;
         if (e.name) byName[norm(e.name)] = e;
       });
-      return recs.map(r => {
+      const updated = [];
+      const seenKeys = new Set();
+      recs.forEach(r => {
         const m = (r.id && byId[String(r.id).trim()]) || byName[norm(r.name)];
-        if (!m) return r;
-        return { ...r, empType: m.empType || r.empType, aff: m.aff || r.aff, vendor: m.vendor || r.vendor };
+        if (m) {
+          if (String(m.status || '').toLowerCase() !== 'active') return; // ข้ามคนที่เป็น Inactive ใน Master ล่าสุด
+          const newHomeCh = m.channel || r.homeChannel;
+          const wasSameCh = !r.todayChannel || r.todayChannel === r.homeChannel;
+          const rec = {
+            ...r,
+            id: m.id || '',
+            name: m.name || r.name,
+            nick: m.nick || r.nick || '',
+            level: m.level || r.level,
+            pos: m.pos || r.pos || 'Operator',
+            dept: m.dept || r.dept,
+            section: m.section || '',
+            aff: m.aff || r.aff,
+            vendor: m.vendor || r.vendor,
+            empType: m.empType || r.empType,
+            homeChannel: newHomeCh,
+            subChannel: m.subChannel || newHomeCh,
+            todayChannel: wasSameCh ? newHomeCh : r.todayChannel
+          };
+          updated.push(rec);
+          seenKeys.add(norm(rec.name));
+          if (rec.id) seenKeys.add('ID_' + String(rec.id).trim());
+        } else if (r.isWalkIn) {
+          updated.push(r);
+          seenKeys.add(norm(r.name));
+        }
       });
+      // เติมพนักงาน Active ใหม่ใน Master_Data ที่ยังไม่มีในแคชเก่า (เช่น คนที่เพิ่มใหม่ในชีตล่าสุด)
+      const freshAll = buildDefaultRecords(false);
+      freshAll.forEach(nr => {
+        const hasId = nr.id && seenKeys.has('ID_' + String(nr.id).trim());
+        if (!hasId && !seenKeys.has(norm(nr.name))) {
+          updated.push(nr);
+        }
+      });
+      return updated;
     }
 
     function onDateChange() {
@@ -1848,10 +1886,12 @@ window.DBN_UTILS = {
         level,
         pos,
         dept,
+        section: proc,
         aff,
         vendor,
         empType,
         homeChannel: ch,
+        subChannel: ch,
         homeProcess: proc,
         isWalkIn: true,
         attendance: 'Present',
@@ -1929,7 +1969,7 @@ window.DBN_UTILS = {
         if (st === 'Issue' && !['Absent', 'Sick', 'Leave', 'Late'].includes(r.attendance)) return false;
         if (st === 'NotPresent' && isWorking(r)) return false;
         if (st === 'Reallocated' && !isReallocated(r)) return false;
-        if (q && !`${r.id} ${r.name} ${r.nick} ${r.vendor} ${r.homeProcess} ${r.todayProcess} ${r.note}`.toLowerCase().includes(q)) return false;
+        if (q && !`${r.id} ${r.name} ${r.nick} ${r.pos || ''} ${r.vendor} ${r.empType || ''} ${r.homeChannel || ''} ${r.subChannel || ''} ${r.section || ''} ${r.homeProcess} ${r.todayProcess} ${r.note}`.toLowerCase().includes(q)) return false;
         return true;
       });
     }
@@ -2052,31 +2092,43 @@ window.DBN_UTILS = {
         { val: 'Off',     label: '⏸ วันหยุด (Off)' }
       ];
 
+      const posTone = p => {
+        if (p && p.toLowerCase().includes('manager')) return 'bg-violet-100 text-violet-800 border border-violet-200/80';
+        if (p && (p.toLowerCase().includes('leader') || p.toLowerCase().includes('sup'))) return 'bg-amber-100 text-amber-800 border border-amber-200/80';
+        return 'bg-slate-100 text-slate-600 border border-slate-200/70';
+      };
+      const normChEq = s => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+
       document.getElementById('trackingBody').innerHTML = list.map(r => {
         const working = isWorking(r);
         const realloc = isReallocated(r);
         const procChanged = working && r.todayProcess !== r.homeProcess;
         const chChanged = working && r.todayChannel !== r.homeChannel;
         const rowClass = !working ? (r.attendance === 'Absent' ? 'row-absent' : 'row-leave') : realloc ? 'row-reallocated' : (r.attendance === 'Late' ? 'row-late' : '');
+        const hasDistinctSubCh = r.subChannel && normChEq(r.subChannel) !== normChEq(r.homeChannel);
 
         return `
           <tr class="emp-row ${rowClass}">
             <td class="py-2.5 px-2.5 text-center"><input type="checkbox" ${selectedKeys.has(r.key) ? 'checked' : ''} onchange="toggleRowSelect('${r.key}',this.checked)" class="accent-indigo-600 cursor-pointer rounded" /></td>
             <td class="py-2.5 px-2.5">
-              <div class="font-bold text-slate-800 flex items-center gap-1.5">
+              <div class="font-bold text-slate-800 flex items-center gap-1.5 flex-wrap">
                 <span>${r.name}</span>
                 ${r.nick ? `<span class="text-[11px] font-normal text-slate-400">(${r.nick})</span>` : ''}
+                ${r.pos ? `<span class="px-1.5 py-0.2 rounded-md text-[9.5px] font-bold ${posTone(r.pos)}">${r.pos}</span>` : ''}
                 ${r.isWalkIn ? `<span class="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 text-white text-[9px] font-bold">NEW</span>` : ''}
               </div>
               <div class="text-[10.5px] text-slate-500 mt-0.5 flex items-center gap-1 flex-wrap">
-                <span class="font-mono text-slate-400">${r.id || 'ไม่มีรหัส'}</span>
-                <span class="px-1.5 py-0.2 rounded-md font-bold ${vendorTone(r.vendor)}">${r.vendor}</span>
-                <span class="text-slate-400">· ${r.empType}</span>
+                <span class="font-mono text-slate-500">${r.id || 'ไม่มีรหัส'}</span>
+                <span class="px-1.5 py-0.2 rounded-md font-bold ${vendorTone(r.vendor)}">${r.vendor || r.aff}</span>
+                <span class="text-slate-500">· ${r.empType}</span>
               </div>
             </td>
             <td class="py-2.5 px-2">
-              <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${chColors[r.homeChannel] || 'bg-slate-100'}">${r.homeChannel}</span>
-              <div class="text-[11px] font-semibold text-slate-600 mt-0.5">${r.homeProcess}</div>
+              <div class="flex items-center gap-1 flex-wrap">
+                <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold ${chColors[r.homeChannel] || 'bg-slate-100'}">${r.homeChannel}</span>
+                ${hasDistinctSubCh ? `<span class="inline-block px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200/80">${r.subChannel}</span>` : ''}
+              </div>
+              <div class="text-[11px] font-semibold text-slate-600 mt-0.5">${(r.section || r.homeProcess || '').replace(/ส่วนงาน\s*/g, '').trim()}</div>
             </td>
             <td class="py-2.5 px-2">
               <div class="flex items-center gap-1.5">
