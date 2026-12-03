@@ -772,7 +772,7 @@ window.DBN_UTILS = {
           </div>
           <span class="text-[11px] font-medium text-indigo-500">คลิกที่การ์ดสถานีงานเพื่อกรองรายชื่อได้</span>
         </div>
-        <div id="processFlowStrip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2 tabular"></div>
+        <div id="processFlowStrip" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 tabular"></div>
       </section>
 
       <!-- FAST INLINE DATA ENTRY TABLE (Vibrant & Crystal-Clear 9-Column Layout) -->
@@ -799,6 +799,7 @@ window.DBN_UTILS = {
               <option value="QC">QC</option>
               <option value="PACK">PACK</option>
               <option value="บริหาร / สนับสนุน">บริหาร / สนับสนุน</option>
+              <option value="อื่นๆ">อื่นๆ</option>
             </select>
             <select id="fltVendor" onchange="renderTrackingTable()" class="compact-select">
               <option value="ALL">ทุกสังกัด (PB + Sub)</option>
@@ -844,6 +845,8 @@ window.DBN_UTILS = {
               <option value="PICK">PICK</option>
               <option value="QC">QC</option>
               <option value="PACK">PACK</option>
+              <option value="บริหาร / สนับสนุน">บริหาร / สนับสนุน</option>
+              <option value="อื่นๆ">อื่นๆ</option>
             </select>
             <select id="bulkTargetOT" class="px-2 py-1 rounded-lg bg-slate-900/80 border border-indigo-300/60 text-white text-xs">
               <option value="">OT (ไม่เปลี่ยน)</option>
@@ -1013,6 +1016,7 @@ window.DBN_UTILS = {
               <option value="Forklift / Replenish">Forklift / Replenish</option>
               <option value="CS / Billing">CS / Billing</option>
               <option value="บริหาร / สนับสนุน">บริหาร / สนับสนุน</option>
+              <option value="อื่นๆ">อื่นๆ</option>
             </select>
           </div>
           <div>
@@ -1279,7 +1283,7 @@ window.DBN_UTILS = {
     let gsConfig = { url: '', key: 'ATC-DBN-2026-KEY', autoSyncLoad: false, autoPushSave: true };
     const ALL_PROCESSES = [
       'Receiving Checker', 'Receiving Putaway', 'Receiving Data Entry',
-      'Forklift / Replenish', 'CS / Billing', 'PICK', 'QC', 'PACK', 'บริหาร / สนับสนุน'
+      'Forklift / Replenish', 'CS / Billing', 'PICK', 'QC', 'PACK', 'บริหาร / สนับสนุน', 'อื่นๆ'
     ];
     const CHANNELS = ['BQ', 'Non-BQ', 'Online', 'Over all'];
     const baseStations = [
@@ -2023,7 +2027,7 @@ window.DBN_UTILS = {
       // Live Process Balance Strip (ฐาน Plan = FT + SUB FT, ทำงานจริง = ทั้งหมดรวม PT)
       const shortNames = {
         'Receiving Checker': 'Receipt', 'Receiving Putaway': 'Putaway', 'Receiving Data Entry': 'Data Entry',
-        'Forklift / Replenish': 'Forklift', 'CS / Billing': 'CS/Billing', 'PICK': 'PICK', 'QC': 'QC', 'PACK': 'PACK', 'บริหาร / สนับสนุน': 'บริหาร/อื่นๆ'
+        'Forklift / Replenish': 'Forklift', 'CS / Billing': 'CS/Billing', 'PICK': 'PICK', 'QC': 'QC', 'PACK': 'PACK', 'บริหาร / สนับสนุน': 'บริหาร', 'อื่นๆ': 'อื่นๆ'
       };
       const procAccents = {
         'Receiving Checker':    'border-t-sky-500 border-sky-200/80 bg-sky-50/45 hover:bg-sky-50',
@@ -2034,7 +2038,8 @@ window.DBN_UTILS = {
         'PICK':                 'border-t-blue-500 border-blue-200/80 bg-blue-50/45 hover:bg-blue-50',
         'QC':                   'border-t-violet-500 border-violet-200/80 bg-violet-50/45 hover:bg-violet-50',
         'PACK':                 'border-t-emerald-500 border-emerald-200/80 bg-emerald-50/45 hover:bg-emerald-50',
-        'บริหาร / สนับสนุน':      'border-t-amber-500 border-amber-200/80 bg-amber-50/40 hover:bg-amber-50'
+        'บริหาร / สนับสนุน':      'border-t-amber-500 border-amber-200/80 bg-amber-50/40 hover:bg-amber-50',
+        'อื่นๆ':                 'border-t-slate-400 border-slate-200/90 bg-slate-50/70 hover:bg-slate-100/70'
       };
       const curProc = document.getElementById('fltProcess').value;
       document.getElementById('processFlowStrip').innerHTML = ALL_PROCESSES.map(proc => {
