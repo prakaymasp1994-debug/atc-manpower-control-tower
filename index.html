@@ -362,15 +362,28 @@ window.DBN_UTILS = {
 
       <!-- Right: Essential Actions ONLY (Single Compact Aligned Row) -->
       <div class="no-print shrink-0 flex items-center gap-1.5 text-xs">
-        <!-- Date Picker Pill -->
-        <div class="flex items-center gap-1 bg-sky-50/80 border border-sky-200/90 rounded-xl px-2.5 py-1.5">
+        <!-- Single Date Picker Pill (Daily Tracking Only) -->
+        <div id="trackingDateWrap" class="flex items-center gap-1 bg-sky-50/80 border border-sky-200/90 rounded-xl px-2.5 py-1.5">
           <span class="text-sky-600">📅</span>
           <input id="appDate" type="date" onchange="onDateChange()" class="bg-transparent text-sky-950 font-bold focus:outline-none cursor-pointer" />
         </div>
 
-        <!-- Dashboard-only Header Actions (Display & Print Only — No Export on Dashboard) -->
+        <!-- Dashboard-only Header Actions: Date-Range Selector (From -> To) & Print Only — No Export on Dashboard -->
         <div id="headerActions-dashboard" class="hidden flex items-center gap-1.5">
-          <button onclick="window.print()" class="w-8 h-8 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-600 font-medium flex items-center justify-center transition" title="พิมพ์ / บันทึก PDF">
+          <div class="flex items-center gap-1 bg-sky-50/90 border border-sky-200/90 rounded-xl px-2 py-1">
+            <span class="text-sky-600 text-xs" title="เลือกช่วงวันที่ดูข้อมูล Dashboard">📅</span>
+            <input id="dashStartDate" type="date" onchange="onDashDateRangeChange('start')" title="จากวันที่" class="bg-transparent text-sky-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <span class="text-sky-400 font-bold text-xs">→</span>
+            <input id="dashEndDate" type="date" onchange="onDashDateRangeChange('end')" title="ถึงวันที่" class="bg-transparent text-sky-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <span class="h-4 w-px bg-sky-200 mx-0.5 hidden lg:inline-block"></span>
+            <div class="hidden lg:flex items-center gap-0.5">
+              <button type="button" onclick="setDashPreset('today')" data-dash-preset="today" class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-blue-600 text-white transition whitespace-nowrap">วันนี้</button>
+              <button type="button" onclick="setDashPreset('7days')" data-dash-preset="7days" class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-sky-800 hover:bg-sky-100 transition whitespace-nowrap">7 วัน</button>
+              <button type="button" onclick="setDashPreset('month')" data-dash-preset="month" class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-sky-800 hover:bg-sky-100 transition whitespace-nowrap">เดือนนี้</button>
+              <button type="button" onclick="setDashPreset('all')" data-dash-preset="all" class="px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-sky-800 hover:bg-sky-100 transition whitespace-nowrap">ทั้งหมด</button>
+            </div>
+          </div>
+          <button onclick="window.print()" class="w-8 h-8 rounded-xl border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-600 font-medium flex items-center justify-center transition shrink-0" title="พิมพ์ / บันทึก PDF">
             🖨
           </button>
         </div>
@@ -479,7 +492,7 @@ window.DBN_UTILS = {
       <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular">
         <div class="ct-card kpi-hover p-4 bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-white border-0 shadow-md shadow-teal-500/20">
           <div class="flex items-center justify-between text-xs font-bold text-emerald-50">
-            <span>✓ เข้างานจริงวันนี้</span>
+            <span id="kInTitle">✓ เข้างานจริงวันนี้</span>
             <span id="kPct" class="px-2 py-0.5 rounded-full bg-white/25 text-white">94.2%</span>
           </div>
           <div class="mt-2 flex items-baseline gap-2">
@@ -498,7 +511,7 @@ window.DBN_UTILS = {
           </div>
           <div class="mt-2 flex items-baseline gap-2">
             <span id="kIssue" class="text-3xl font-extrabold text-rose-600">8</span>
-            <span class="text-xs text-rose-500">คน</span>
+            <span id="kIssueUnit" class="text-xs text-rose-500">คน</span>
           </div>
           <div id="kIssuePills" class="mt-2.5 flex flex-wrap gap-1 text-[10.5px] font-bold"></div>
         </div>
@@ -510,7 +523,7 @@ window.DBN_UTILS = {
           </div>
           <div class="mt-2 flex items-baseline gap-2">
             <span id="kRealloc" class="text-3xl font-extrabold text-violet-700">6</span>
-            <span class="text-xs text-violet-500">คนวันนี้</span>
+            <span id="kReallocUnit" class="text-xs text-violet-500">คนวันนี้</span>
           </div>
           <p id="kReallocHint" class="mt-2.5 text-[11px] font-medium text-violet-700/80 truncate">กระจายช่วยจุดงานที่ออร์เดอร์หนาแน่น</p>
         </div>
@@ -531,9 +544,10 @@ window.DBN_UTILS = {
       <!-- 3. SIGNATURE FEATURE: VISUAL 8-PROCESS WAREHOUSE FLOW MAP -->
       <section class="ct-card p-5 border-t-[3px] border-t-cyan-500">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-[10.5px] font-bold uppercase">WAREHOUSE FLOW MAP</span>
             <h2 class="text-sm font-bold text-slate-800">สถานะกำลังคนทั้ง 8 กระบวนการ (Inbound → Outbound)</h2>
+            <span id="flowOtherBadge" class="hidden px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-600 text-[10.5px] font-bold tabular"></span>
           </div>
           <div class="flex items-center gap-2 text-[11px]">
             <span class="inline-flex items-center gap-1 text-emerald-700 font-semibold"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> ปกติ</span>
@@ -595,7 +609,7 @@ window.DBN_UTILS = {
           <div class="lg:col-span-6 p-4 rounded-2xl bg-[#F7F5FF] border border-violet-100">
             <div class="mb-2">
               <span class="text-[10px] font-bold uppercase tracking-wider text-violet-600">Weekly Attendance &amp; OT</span>
-              <h3 class="text-xs sm:text-[13px] font-bold text-violet-950">4. แนวโน้มเข้างานรายสัปดาห์ &amp; ชั่วโมง OT สะสม</h3>
+              <h3 id="cOpsWeeklyTitle" class="text-xs sm:text-[13px] font-bold text-violet-950">4. แนวโน้มเข้างานรายสัปดาห์ &amp; ชั่วโมง OT สะสม</h3>
             </div>
             <div class="h-56"><canvas id="cOpsWeekly"></canvas></div>
           </div>
@@ -612,7 +626,7 @@ window.DBN_UTILS = {
             <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <div>
                 <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-600">WEEKLY PLAN VS ACTUAL</span>
-                <h3 class="text-xs sm:text-sm font-bold text-slate-900">6. แนวโน้มรายสัปดาห์ (Plan vs Actual) สะสม — เปรียบเทียบแผนกำลังคนกับยอดเข้างานจริง 7 วัน</h3>
+                <h3 id="cOpsWeeklyPlanTitle" class="text-xs sm:text-sm font-bold text-slate-900">6. แนวโน้มรายสัปดาห์ (Plan vs Actual) สะสม — เปรียบเทียบแผนกำลังคนกับยอดเข้างานจริง 7 วัน</h3>
               </div>
               <span id="wkPlanActualAvg" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold tabular">เฉลี่ย 7 วัน: 93.4%</span>
             </div>
@@ -675,7 +689,7 @@ window.DBN_UTILS = {
         <div id="board-matrix" class="hidden overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse tabular">
             <thead class="bg-blue-50 text-blue-900 font-bold">
-              <tr><th class="py-2.5 px-3">ช่องทางหลัก</th><th class="py-2.5 px-3 text-right">แผนฐาน (FT)</th><th class="py-2.5 px-3 text-right">มาทำงาน</th><th class="py-2.5 px-3 text-right">PB ประจำ</th><th class="py-2.5 px-3 text-right">SUB FT</th><th class="py-2.5 px-3 text-right">SUB PT</th><th class="py-2.5 px-3 text-right">% SUB</th></tr>
+              <tr><th class="py-2.5 px-3">ช่องทางหลัก</th><th id="thMatrixPlan" class="py-2.5 px-3 text-right">แผนฐาน (FT)</th><th id="thMatrixAct" class="py-2.5 px-3 text-right">มาทำงาน</th><th class="py-2.5 px-3 text-right">PB ประจำ</th><th class="py-2.5 px-3 text-right">SUB FT</th><th class="py-2.5 px-3 text-right">SUB PT</th><th class="py-2.5 px-3 text-right">% SUB</th></tr>
             </thead>
             <tbody id="tbMatrix" class="divide-y divide-slate-100"></tbody>
           </table>
@@ -1458,11 +1472,18 @@ window.DBN_UTILS = {
       document.getElementById('page-tracking').classList.toggle('hidden', page !== 'tracking');
       document.getElementById('nav-dashboard').classList.toggle('active', page === 'dashboard');
       document.getElementById('nav-tracking').classList.toggle('active', page === 'tracking');
+      document.getElementById('trackingDateWrap').classList.toggle('hidden', page === 'dashboard');
       document.getElementById('headerActions-dashboard').classList.toggle('hidden', page !== 'dashboard');
       document.getElementById('headerActions-tracking').classList.toggle('hidden', page !== 'tracking');
       document.getElementById('dashStickyBar').classList.toggle('hidden', page !== 'dashboard');
 
       if (page === 'dashboard') {
+        const sEl = document.getElementById('dashStartDate');
+        const eEl = document.getElementById('dashEndDate');
+        const cur = document.getElementById('appDate').value || todayISO();
+        if (sEl && !sEl.value) sEl.value = cur;
+        if (eEl && !eEl.value) eEl.value = sEl ? sEl.value : cur;
+        updateDashPresetButtons();
         setTimeout(() => renderDashboard(), 20);
       } else {
         renderTrackingAll();
@@ -1586,6 +1607,14 @@ window.DBN_UTILS = {
         document.getElementById('headerSavedHint').textContent = `ข้อมูลวันที่ ${dateKey} · Auto-Sync กับ Dashboard เมื่อกดบันทึก`;
       }
 
+      // ซิงก์ช่วงวันที่เริ่มต้นของหน้า Dashboard ให้ตรงกับวันที่ HR เลือกใน Daily Tracking (ผู้ใช้สามารถปรับช่วงวันเองในหน้า Dashboard ได้อิสระ)
+      const dsEl = document.getElementById('dashStartDate');
+      const deEl = document.getElementById('dashEndDate');
+      if (dsEl) dsEl.value = dateKey;
+      if (deEl) deEl.value = dateKey;
+      dashPresetMode = (dateKey === todayISO()) ? 'today' : 'custom';
+      updateDashPresetButtons();
+
       setDirty(false);
       updateWorkflowBadge();
       updateBulkBar();
@@ -1607,6 +1636,7 @@ window.DBN_UTILS = {
       };
 
       publishedEntry = entry;
+      dashRangeFetchCache.clear();
       try {
         const store = getStore();
         store[dateKey] = entry;
@@ -2269,6 +2299,111 @@ window.DBN_UTILS = {
     let dashSelectedStation = 'ALL';
     let dashActiveDeck = 'ops';
     let dashActiveBoardTab = 'realloc';
+    let dashPresetMode = 'today';
+    const dashRangeFetchCache = new Set();
+    let dashRangeFetching = false;
+
+    function updateDashPresetButtons() {
+      document.querySelectorAll('[data-dash-preset]').forEach(btn => {
+        const active = btn.dataset.dashPreset === dashPresetMode;
+        btn.className = active
+          ? 'px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-blue-600 text-white shadow-xs transition whitespace-nowrap'
+          : 'px-2 py-0.5 rounded-lg text-[10.5px] font-semibold text-sky-800 hover:bg-sky-100 transition whitespace-nowrap';
+      });
+    }
+
+    function setDashPreset(preset) {
+      const sEl = document.getElementById('dashStartDate');
+      const eEl = document.getElementById('dashEndDate');
+      if (!sEl || !eEl) return;
+      const t = todayISO();
+      let start = t, end = t;
+      if (preset === 'today') {
+        start = t; end = t;
+      } else if (preset === '7days') {
+        start = addDaysISO(t, -6); end = t;
+      } else if (preset === 'month') {
+        start = t.slice(0, 8) + '01'; end = t;
+      } else if (preset === 'all') {
+        const store = getStore();
+        const savedDates = Object.keys(store).filter(d => store[d] && Array.isArray(store[d].records)).sort();
+        if (savedDates.length) {
+          start = savedDates[0];
+          end = savedDates[savedDates.length - 1];
+        } else {
+          const cur = document.getElementById('appDate')?.value || t;
+          start = cur; end = cur;
+          showToast('ℹ ยังไม่มีข้อมูลย้อนหลังที่บันทึกไว้ — แสดงวันที่ปัจจุบัน');
+        }
+      }
+      sEl.value = start;
+      eEl.value = end;
+      dashPresetMode = preset;
+      onDashDateRangeChange('preset');
+    }
+
+    function onDashDateRangeChange(source) {
+      const sEl = document.getElementById('dashStartDate');
+      const eEl = document.getElementById('dashEndDate');
+      if (!sEl || !eEl) return;
+      const fallback = document.getElementById('appDate')?.value || todayISO();
+      let start = sEl.value || eEl.value || fallback;
+      let end = eEl.value || start;
+      if (start > end) {
+        if (source === 'start') end = start;
+        else start = end;
+      }
+      sEl.value = start;
+      eEl.value = end;
+      if (source !== 'preset') {
+        dashPresetMode = (start === end && start === todayISO()) ? 'today' : 'custom';
+      }
+      updateDashPresetButtons();
+      renderDashboard();
+      fetchDashRangeFromGSheet(start, end);
+    }
+
+    async function fetchDashRangeFromGSheet(start, end) {
+      if (!gsConfig.url || !gsConfig.key) return;
+      const cacheKey = `${start}|${end}`;
+      if (dashRangeFetchCache.has(cacheKey)) return;
+      dashRangeFetchCache.add(cacheKey);
+      dashRangeFetching = true;
+      renderDashboard();
+      try {
+        const reqUrl = `${gsConfig.url}?action=syncRange&key=${encodeURIComponent(gsConfig.key)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+        const res = await fetch(reqUrl, { method: 'GET', redirect: 'follow' });
+        const json = await res.json();
+        if (json && json.ok && json.byDate && typeof json.byDate === 'object') {
+          const store = getStore();
+          const curAppDate = document.getElementById('appDate')?.value || '';
+          let addedOrUpdated = 0;
+          Object.keys(json.byDate).forEach(d => {
+            const item = json.byDate[d];
+            if (!item || !Array.isArray(item.records) || !item.records.length) return;
+            if (isDirty && d === curAppDate) return; // ไม่ทับข้อมูลที่กำลังแก้ไขค้างไว้ในหน้า Daily Tracking
+            store[d] = {
+              date: d,
+              savedAt: `${item.savedAt || ''} (☁️ G-Sheet)`.trim(),
+              verified: item.verified || null,
+              records: syncEmpTypesFromMaster(item.records)
+            };
+            addedOrUpdated++;
+          });
+          if (addedOrUpdated > 0) {
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (e) {}
+            if (curAppDate && store[curAppDate] && !isDirty) {
+              publishedEntry = store[curAppDate];
+            }
+          }
+        }
+      } catch (e) {
+        // กรณี Apps Script เวอร์ชันเดิมยังไม่มี action=syncRange ให้แสดงข้อมูลจากในเครื่องต่อไปโดยไม่รบกวนผู้ใช้
+      } finally {
+        dashRangeFetching = false;
+        renderDashboard();
+      }
+    }
 
     function setChannel(ch) {
       selectedChannel = ch;
@@ -2300,7 +2435,7 @@ window.DBN_UTILS = {
       document.getElementById('deck-struct').classList.toggle('active', d === 'struct');
       document.getElementById('panel-ops').classList.toggle('hidden', d !== 'ops');
       document.getElementById('panel-struct').classList.toggle('hidden', d !== 'struct');
-      setTimeout(() => renderDashCharts(getDashFiltered()), 20);
+      setTimeout(() => renderDashCharts(getDashRangeData()), 20);
     }
 
     function setDashBoardTab(t) {
@@ -2319,14 +2454,90 @@ window.DBN_UTILS = {
       });
     }
 
-    function getDashFiltered() {
-      if (!publishedEntry || !Array.isArray(publishedEntry.records)) return [];
+    function getDashRangeData() {
+      const appDate = document.getElementById('appDate')?.value || todayISO();
+      let start = document.getElementById('dashStartDate')?.value || appDate;
+      let end   = document.getElementById('dashEndDate')?.value || start;
+      if (start > end) { const tmp = start; start = end; end = tmp; }
+
+      const isMultiDay = start !== end;
       const sh = document.getElementById('dashSlicerShift')?.value || 'ALL';
-      return publishedEntry.records.filter(r => {
+      const store = getStore();
+      const filterRec = (r) => {
         if (selectedChannel !== 'ALL' && r.todayChannel !== selectedChannel && r.homeChannel !== selectedChannel) return false;
         if (sh !== 'ALL' && r.shift !== sh) return false;
         return true;
+      };
+
+      if (!isMultiDay) {
+        let entry = null;
+        let isSaved = false;
+        if (publishedEntry && publishedEntry.date === start && Array.isArray(publishedEntry.records)) {
+          entry = publishedEntry;
+          isSaved = Boolean(store[start] && Array.isArray(store[start].records));
+        } else if (store[start] && Array.isArray(store[start].records)) {
+          entry = { ...store[start], records: syncEmpTypesFromMaster(store[start].records) };
+          isSaved = true;
+        } else {
+          entry = { date: start, savedAt: 'ยังไม่มีข้อมูลบันทึก', verified: null, records: buildDefaultRecords(false) };
+          isSaved = false;
+        }
+        const list = entry.records.filter(filterRec).map(r => ({ ...r, _date: start }));
+        return {
+          startDate: start,
+          endDate: end,
+          isMultiDay: false,
+          isSaved,
+          singleEntry: entry,
+          matchedDates: isSaved ? [start] : [],
+          dayCount: 1,
+          byDate: { [start]: list },
+          list,
+          latestDayList: list
+        };
+      }
+
+      // Multi-day mode: รวมทุกวันที่บันทึกไว้ในช่วง [start .. end]
+      const dateKeys = Object.keys(store)
+        .filter(d => d >= start && d <= end && store[d] && Array.isArray(store[d].records))
+        .sort();
+
+      const byDate = {};
+      const allRecs = [];
+      dateKeys.forEach(d => {
+        const rawRecs = (publishedEntry && publishedEntry.date === d && Array.isArray(publishedEntry.records))
+          ? publishedEntry.records
+          : syncEmpTypesFromMaster(store[d].records);
+        const filtered = rawRecs.filter(filterRec).map(r => ({ ...r, _date: d }));
+        byDate[d] = filtered;
+        filtered.forEach(r => allRecs.push(r));
       });
+
+      let latestDayList = [];
+      if (dateKeys.length > 0) {
+        latestDayList = byDate[dateKeys[dateKeys.length - 1]];
+      } else if (publishedEntry && Array.isArray(publishedEntry.records)) {
+        latestDayList = publishedEntry.records.filter(filterRec);
+      } else {
+        latestDayList = buildDefaultRecords(false).filter(filterRec);
+      }
+
+      return {
+        startDate: start,
+        endDate: end,
+        isMultiDay: true,
+        isSaved: dateKeys.length > 0,
+        singleEntry: null,
+        matchedDates: dateKeys,
+        dayCount: dateKeys.length,
+        byDate,
+        list: allRecs,
+        latestDayList
+      };
+    }
+
+    function getDashFiltered() {
+      return getDashRangeData().list;
     }
 
     function makeDashChart(id, cfg) {
@@ -2338,35 +2549,72 @@ window.DBN_UTILS = {
 
     function renderDashboard() {
       if (!publishedEntry) return;
-      const list = getDashFiltered();
-      const total = list.length;
-      const planBase = list.filter(isPlanBase).length;
-      const working = list.filter(isWorking);
-      const late = list.filter(r => r.attendance === 'Late').length;
-      const sick = list.filter(r => r.attendance === 'Sick').length;
-      const leave = list.filter(r => r.attendance === 'Leave').length;
-      const absent = list.filter(r => r.attendance === 'Absent').length;
+      const range = getDashRangeData();
+      const { startDate, endDate, isMultiDay, isSaved, singleEntry, dayCount, list, latestDayList } = range;
+
+      // แยกมุมมองแผนหลัก (homeChannel) กับการทำงานจริง (todayChannel) ให้แม่นยำเมื่อกรองเฉพาะบาง Channel
+      const homeList = selectedChannel === 'ALL' ? list : list.filter(r => r.homeChannel === selectedChannel);
+      const todayList = selectedChannel === 'ALL' ? list : list.filter(r => r.todayChannel === selectedChannel);
+      const structList = selectedChannel === 'ALL' ? latestDayList : latestDayList.filter(r => r.homeChannel === selectedChannel);
+
+      const total = homeList.length;
+      const planBase = homeList.filter(isPlanBase).length;
+      const working = todayList.filter(isWorking);
+      const late = homeList.filter(r => r.attendance === 'Late').length;
+      const sick = homeList.filter(r => r.attendance === 'Sick').length;
+      const leave = homeList.filter(r => r.attendance === 'Leave').length;
+      const absent = homeList.filter(r => r.attendance === 'Absent').length;
       const reallocs = list.filter(isReallocated);
       const ot = working.reduce((s, r) => s + (Number(r.otHrs) || 0), 0);
       const otPpl = working.filter(r => Number(r.otHrs) > 0).length;
-      const pb = list.filter(r => r.aff === 'PB').length;
-      const subFT = list.filter(r => r.aff !== 'PB' && isPlanBase(r)).length;
-      const subPT = list.filter(r => !isPlanBase(r)).length;
+
+      // โครงสร้างหัวคน (PB / SUB FT / SUB PT) ใช้จากวันล่าสุดในชุดข้อมูลเพื่อไม่ให้คูณซ้ำตามจำนวนวัน
+      const structTotal = structList.length;
+      const structPlanBase = structList.filter(isPlanBase).length;
+      const pb = structList.filter(r => affLabel(r) === 'PB').length;
+      const subFT = structList.filter(r => affLabel(r) !== 'PB' && isPlanBase(r)).length;
+      const subPT = structList.filter(r => affLabel(r) !== 'PB' && !isPlanBase(r)).length;
       const pct = planBase ? (working.length / planBase) * 100 : 0;
 
-      // Live Badge
+      // Live Badge (แสดงวันที่เดียว หรือ ช่วงวันที่ + จำนวนวันที่พบข้อมูล)
       const badgeEl = document.getElementById('dashLiveBadge');
       if (badgeEl) {
-        const verStr = publishedEntry.verified ? ` • ✓ ${publishedEntry.verified.by.split(' ')[0]}` : '';
-        badgeEl.textContent = `● ข้อมูลวันที่ ${publishedEntry.date} (บันทึก ${publishedEntry.savedAt}${verStr})`;
+        if (dashRangeFetching) {
+          badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold shadow-sm whitespace-nowrap animate-pulse';
+          badgeEl.textContent = `⏳ กำลังดึงข้อมูลช่วง ${startDate} → ${endDate} จาก G-Sheet...`;
+        } else if (isMultiDay) {
+          if (dayCount > 0) {
+            badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm whitespace-nowrap';
+            badgeEl.textContent = `● ช่วง ${startDate} → ${endDate} (ข้อมูล ${dayCount} วัน)`;
+          } else {
+            badgeEl.className = 'px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-sm whitespace-nowrap';
+            badgeEl.textContent = `⚠ ไม่พบข้อมูลที่บันทึกช่วง ${startDate} → ${endDate}`;
+          }
+        } else {
+          if (isSaved && singleEntry) {
+            const verStr = singleEntry.verified ? ` • ✓ ${singleEntry.verified.by.split(' ')[0]}` : '';
+            badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold shadow-sm whitespace-nowrap';
+            badgeEl.textContent = `● ข้อมูลวันที่ ${startDate} (บันทึก ${singleEntry.savedAt}${verStr})`;
+          } else {
+            badgeEl.className = 'px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-sm whitespace-nowrap';
+            badgeEl.textContent = `● วันที่ ${startDate} (ยังไม่ได้บันทึกข้อมูล)`;
+          }
+        }
       }
 
       // 4 Colorful KPI Cards (ฐาน Plan = Full time + SUB Full time เท่านั้น)
-      document.getElementById('kIn').textContent = working.length;
-      document.getElementById('kPlan').textContent = `/ ${planBase} คนตามแผน (FT+SUB FT)`;
+      const kInTitleEl = document.getElementById('kInTitle');
+      if (kInTitleEl) kInTitleEl.textContent = isMultiDay ? `✓ เข้างานจริงรวม (${dayCount} วัน)` : '✓ เข้างานจริงวันนี้';
+      document.getElementById('kIn').textContent = working.length.toLocaleString();
+      document.getElementById('kPlan').textContent = isMultiDay
+        ? `/ ${planBase.toLocaleString()} แผนฐาน · เฉลี่ย ${dayCount ? (working.length / dayCount).toFixed(1) : '0.0'} คน/วัน`
+        : `/ ${planBase} คนตามแผน (FT+SUB FT)`;
       document.getElementById('kPct').textContent = `${pct.toFixed(1)}%`;
       document.getElementById('kBar').style.width = `${Math.min(100, pct)}%`;
-      document.getElementById('kIssue').textContent = absent + sick + leave + late;
+
+      document.getElementById('kIssue').textContent = (absent + sick + leave + late).toLocaleString();
+      const kIssueUnitEl = document.getElementById('kIssueUnit');
+      if (kIssueUnitEl) kIssueUnitEl.textContent = isMultiDay ? `ครั้ง (${dayCount} วัน)` : 'คน';
       document.getElementById('kAbsPct').textContent = `${total ? (((absent + sick + leave) / total) * 100).toFixed(1) : '0.0'}%`;
       document.getElementById('kIssuePills').innerHTML = `
         <span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700">ขาด ${absent}</span>
@@ -2374,23 +2622,41 @@ window.DBN_UTILS = {
         <span class="px-1.5 py-0.5 rounded bg-violet-100 text-violet-700">กิจ ${leave}</span>
         <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">สาย ${late}</span>
       `;
-      document.getElementById('kRealloc').textContent = reallocs.length;
-      document.getElementById('kReallocHint').textContent = reallocs.length
-        ? `กระจายช่วยจุดงานที่ออร์เดอร์หนาแน่น (${reallocs.length} คน)`
-        : 'ทุกคนปฏิบัติงานตามแผนหลักปกติ';
-      document.getElementById('kOt').textContent = ot;
-      document.getElementById('kOtPpl').textContent = `ชม. (${otPpl} คน)`;
-      document.getElementById('kSubPill').textContent = `SUB ${total ? (((total - pb) / total) * 100).toFixed(1) : '0.0'}%`;
-      document.getElementById('kPbSub').textContent = `ฐาน Plan ${planBase} (PB ${pb} · SUB FT ${subFT}) · PT ${subPT}`;
 
-      // 8-Process Warehouse Flow Map (ฐาน Plan = FT + SUB FT เท่านั้น)
+      document.getElementById('kRealloc').textContent = reallocs.length.toLocaleString();
+      const kReallocUnitEl = document.getElementById('kReallocUnit');
+      if (kReallocUnitEl) kReallocUnitEl.textContent = isMultiDay ? `ครั้ง (${dayCount} วัน)` : 'คนวันนี้';
+      document.getElementById('kReallocHint').textContent = reallocs.length
+        ? (isMultiDay ? `รวมการโยกช่วยข้ามจุด ${reallocs.length} ครั้งในช่วงที่เลือก` : `กระจายช่วยจุดงานที่ออร์เดอร์หนาแน่น (${reallocs.length} คน)`)
+        : 'ทุกคนปฏิบัติงานตามแผนหลักปกติ';
+
+      document.getElementById('kOt').textContent = Number.isInteger(ot) ? ot.toLocaleString() : ot.toFixed(1);
+      document.getElementById('kOtPpl').textContent = isMultiDay ? `ชม. (${otPpl.toLocaleString()} คน-ครั้ง)` : `ชม. (${otPpl} คน)`;
+      document.getElementById('kSubPill').textContent = `SUB ${structTotal ? (((structTotal - pb) / structTotal) * 100).toFixed(1) : '0.0'}%`;
+      document.getElementById('kPbSub').textContent = `ฐาน Plan ${structPlanBase} (PB ${pb} · SUB FT ${subFT}) · PT ${subPT}`;
+
+      // 8-Process Warehouse Flow Map (ฐาน Plan = FT + SUB FT เท่านั้น + แสดงยอดกลุ่มบริหาร/สนับสนุน & อื่นๆ ให้รวมครบ 100%)
       const hasAnyFilledDash = list.some(r => Boolean(r.attendance));
+      const ctProcSet = new Set(CT_STATIONS.map(s => s.proc));
+      const otherPlan = homeList.filter(r => isPlanBase(r) && !ctProcSet.has(r.homeProcess)).length;
+      const otherAct  = working.filter(r => !ctProcSet.has(r.todayProcess)).length;
+      const flowOtherEl = document.getElementById('flowOtherBadge');
+      if (flowOtherEl) {
+        if (otherPlan > 0 || otherAct > 0) {
+          flowOtherEl.textContent = `+ บริหาร/สนับสนุน & อื่นๆ: ${otherAct.toLocaleString()} / ${otherPlan.toLocaleString()} ${isMultiDay ? 'รวม' : 'ฐาน'}`;
+          flowOtherEl.classList.remove('hidden');
+        } else {
+          flowOtherEl.classList.add('hidden');
+        }
+      }
+
       document.getElementById('flowMapGrid').innerHTML = CT_STATIONS.map(st => {
-        const plan = list.filter(r => isPlanBase(r) && r.homeProcess === st.proc).length;
+        const plan = homeList.filter(r => isPlanBase(r) && r.homeProcess === st.proc).length;
         const act  = working.filter(r => r.todayProcess === st.proc).length;
-        const mIn  = working.filter(r => r.todayProcess === st.proc && r.homeProcess !== st.proc).length;
-        const mOut = working.filter(r => r.homeProcess === st.proc && r.todayProcess !== st.proc).length;
-        const risk = hasAnyFilledDash && ((st.proc === 'Forklift / Replenish' && act < 2) || (plan > 0 && act / plan < 0.85));
+        const mIn  = working.filter(r => r.todayProcess === st.proc && (r.homeProcess !== st.proc || r.homeChannel !== r.todayChannel)).length;
+        const mOut = homeList.filter(r => isWorking(r) && r.homeProcess === st.proc && (r.todayProcess !== st.proc || (selectedChannel !== 'ALL' && r.todayChannel !== selectedChannel))).length;
+        const flkLow = st.proc === 'Forklift / Replenish' && (isMultiDay ? (dayCount > 0 && act / dayCount < 2) : act < 2);
+        const risk = hasAnyFilledDash && (flkLow || (plan > 0 && act / plan < 0.85));
         const fill = plan ? Math.min(100, Math.round((act / plan) * 100)) : 100;
         const isSel = dashSelectedStation === st.proc;
         const cls = isSel ? 'border-t-[3px] border-t-indigo-600 border-indigo-400 bg-indigo-50 ring-2 ring-indigo-300'
@@ -2401,13 +2667,13 @@ window.DBN_UTILS = {
           <div class="flex items-center justify-between">
             <span class="text-base">${st.icon}</span>
             <span class="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold ${!hasAnyFilledDash ? 'bg-slate-100 text-slate-500' : risk ? 'bg-rose-500 text-white' : mIn > 0 ? 'bg-violet-600 text-white' : 'bg-emerald-100 text-emerald-800'}">
-              ${!hasAnyFilledDash ? 'รอกรอก' : risk ? 'คอขวด' : mIn > 0 ? '+' + mIn + ' ช่วย' : 'ปกติ'}
+              ${!hasAnyFilledDash ? (isMultiDay ? 'ไม่มีข้อมูล' : 'รอกรอก') : risk ? 'คอขวด' : mIn > 0 ? '+' + mIn + ' ช่วย' : 'ปกติ'}
             </span>
           </div>
           <div class="mt-2 text-[11.5px] font-bold text-slate-700 truncate">${st.short}</div>
           <div class="mt-0.5 flex items-baseline justify-between">
-            <span class="text-xl font-extrabold ${risk ? 'text-rose-600' : 'text-slate-900'}">${act}</span>
-            <span class="text-[10px] text-slate-400">/ ${plan} ฐาน</span>
+            <span class="text-xl font-extrabold ${risk ? 'text-rose-600' : 'text-slate-900'}">${act.toLocaleString()}</span>
+            <span class="text-[10px] text-slate-400">/ ${plan.toLocaleString()} ${isMultiDay ? 'รวม' : 'ฐาน'}</span>
           </div>
           <div class="mt-2 h-1.5 rounded-full bg-white/80 overflow-hidden">
             <div class="h-full rounded-full ${risk ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${fill}%"></div>
@@ -2419,14 +2685,21 @@ window.DBN_UTILS = {
       // Render charts only when Dashboard page is visible so Chart.js measures dimensions accurately
       const dashPageEl = document.getElementById('page-dashboard');
       if (dashPageEl && !dashPageEl.classList.contains('hidden')) {
-        renderDashCharts(list);
+        renderDashCharts(range);
       }
-      renderDashBoard(list);
+      renderDashBoard(range);
     }
 
-    function renderDashCharts(list) {
-      const working = list.filter(isWorking);
-      const planBaseList = list.filter(isPlanBase);
+    function renderDashCharts(range) {
+      if (!range || !Array.isArray(range.list)) range = getDashRangeData();
+      const { startDate, endDate, isMultiDay, dayCount, matchedDates, byDate, list, latestDayList } = range;
+      const homeList = selectedChannel === 'ALL' ? list : list.filter(r => r.homeChannel === selectedChannel);
+      const todayList = selectedChannel === 'ALL' ? list : list.filter(r => r.todayChannel === selectedChannel);
+      const structList = selectedChannel === 'ALL' ? latestDayList : latestDayList.filter(r => r.homeChannel === selectedChannel);
+      const working = todayList.filter(isWorking);
+      const planBaseList = homeList.filter(isPlanBase);
+      const unitTxt = isMultiDay ? 'คน-วัน' : 'คน';
+
       if (dashActiveDeck === 'ops') {
         // Chart 1: Plan vs Actual by Channel (Plan = FT + SUB FT เท่านั้น)
         makeDashChart('cOpsChannel', {
@@ -2434,8 +2707,8 @@ window.DBN_UTILS = {
           data: {
             labels: CHANNELS,
             datasets: [
-              { label: 'แผนฐาน (Plan FT)', data: CHANNELS.map(c => planBaseList.filter(r => r.homeChannel === c).length), backgroundColor: '#CBD5E1', borderRadius: 7 },
-              { label: 'เข้างานจริง (Actual)', data: CHANNELS.map(c => working.filter(r => r.todayChannel === c).length), backgroundColor: ['#3B82F6','#10B981','#F97316','#8B5CF6'], borderRadius: 7 }
+              { label: isMultiDay ? 'แผนฐานสะสม (Plan FT)' : 'แผนฐาน (Plan FT)', data: CHANNELS.map(c => planBaseList.filter(r => r.homeChannel === c).length), backgroundColor: '#CBD5E1', borderRadius: 7 },
+              { label: isMultiDay ? 'เข้างานจริงสะสม (Actual)' : 'เข้างานจริง (Actual)', data: CHANNELS.map(c => working.filter(r => r.todayChannel === c).length), backgroundColor: ['#3B82F6','#10B981','#F97316','#8B5CF6'], borderRadius: 7 }
             ]
           },
           options: {
@@ -2450,15 +2723,14 @@ window.DBN_UTILS = {
         const getHomeSubCh = r => String(r.subChannel || r.homeChannel || 'ไม่ระบุ').trim();
         const getTodaySubCh = r => (r.todayChannel && r.todayChannel !== r.homeChannel) ? String(r.todayChannel).trim() : getHomeSubCh(r);
         const subChSet = new Set();
-        list.forEach(r => {
-          subChSet.add(getHomeSubCh(r));
-          if (isWorking(r)) subChSet.add(getTodaySubCh(r));
-        });
+        const subChHomeSrc = homeList.length ? homeList : structList;
+        subChHomeSrc.forEach(r => subChSet.add(getHomeSubCh(r)));
+        working.forEach(r => subChSet.add(getTodaySubCh(r)));
         const subChEntries = Array.from(subChSet).map(sc => {
           const plan = planBaseList.filter(r => getHomeSubCh(r) === sc).length;
           const act  = working.filter(r => getTodaySubCh(r) === sc).length;
           return { sc, plan, act };
-        }).filter(x => x.plan > 0 || x.act > 0).sort((a, b) => Math.max(b.plan, b.act) - Math.max(a.plan, a.act));
+        }).filter(x => homeList.length ? (x.plan > 0 || x.act > 0) : true).sort((a, b) => Math.max(b.plan, b.act) - Math.max(a.plan, a.act));
 
         const subChBadgeEl = document.getElementById('subChCountBadge');
         if (subChBadgeEl) subChBadgeEl.textContent = `${subChEntries.length} ช่องทางย่อย`;
@@ -2469,8 +2741,8 @@ window.DBN_UTILS = {
           data: {
             labels: subChEntries.map(x => x.sc),
             datasets: [
-              { label: 'แผนฐาน (Plan FT)', data: subChEntries.map(x => x.plan), backgroundColor: '#CBD5E1', borderRadius: 6 },
-              { label: 'เข้างานจริง (Actual)', data: subChEntries.map(x => x.act), backgroundColor: subChEntries.map((_, i) => subChPalette[i % subChPalette.length]), borderRadius: 6 }
+              { label: isMultiDay ? 'แผนฐานสะสม (Plan FT)' : 'แผนฐาน (Plan FT)', data: subChEntries.map(x => x.plan), backgroundColor: '#CBD5E1', borderRadius: 6 },
+              { label: isMultiDay ? 'เข้างานจริงสะสม (Actual)' : 'เข้างานจริง (Actual)', data: subChEntries.map(x => x.act), backgroundColor: subChEntries.map((_, i) => subChPalette[i % subChPalette.length]), borderRadius: 6 }
             ]
           },
           options: {
@@ -2485,7 +2757,7 @@ window.DBN_UTILS = {
                     const ac = items.find(x => x.datasetIndex === 1)?.parsed.y || 0;
                     const diff = ac - pl;
                     const r = pl ? ((ac / pl) * 100).toFixed(1) : (ac > 0 ? '100.0' : '0.0');
-                    return `เทียบแผนฐาน: ${r}% (ส่วนต่าง ${diff > 0 ? '+' : ''}${diff} คน)`;
+                    return `เทียบแผนฐาน: ${r}% (ส่วนต่าง ${diff > 0 ? '+' : ''}${diff} ${unitTxt})`;
                   }
                 }
               }
@@ -2502,7 +2774,9 @@ window.DBN_UTILS = {
         const bnStats = CT_STATIONS.map(st => {
           const plan = planBaseList.filter(r => r.homeProcess === st.proc).length;
           const act  = working.filter(r => r.todayProcess === st.proc).length;
-          const risk = hasAnyFilledChart && ((st.proc === 'Forklift / Replenish' && act < 2) || (plan > 0 && act / plan < 0.85) || (plan > 0 && act <= 2));
+          const flkLow = st.proc === 'Forklift / Replenish' && (isMultiDay ? (dayCount > 0 && act / dayCount < 2) : act < 2);
+          const lowAbs = plan > 0 && (isMultiDay ? (dayCount > 0 && act / dayCount <= 2) : act <= 2);
+          const risk = hasAnyFilledChart && (flkLow || (plan > 0 && act / plan < 0.85) || lowAbs);
           return { ...st, plan, act, risk };
         });
         const bnRiskCnt = bnStats.filter(s => s.risk).length;
@@ -2512,13 +2786,14 @@ window.DBN_UTILS = {
           ? 'px-2.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-bold shadow-sm'
           : 'px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold shadow-sm';
 
+        const actLbl = isMultiDay ? 'ทำงานจริงสะสม' : 'ทำงานจริงวันนี้';
         makeDashChart('cOpsBottleneck', {
           type: 'bar',
           data: {
             labels: bnStats.map(s => s.short),
             datasets: [
-              { label: 'แผนฐาน (Plan FT)', data: bnStats.map(s => s.plan), backgroundColor: '#CBD5E1', borderRadius: 6 },
-              { label: 'ทำงานจริงวันนี้', data: bnStats.map(s => s.act), backgroundColor: bnStats.map(s => s.risk ? '#F43F5E' : '#10B981'), borderRadius: 6 }
+              { label: isMultiDay ? 'แผนฐานสะสม (Plan FT)' : 'แผนฐาน (Plan FT)', data: bnStats.map(s => s.plan), backgroundColor: '#CBD5E1', borderRadius: 6 },
+              { label: actLbl, data: bnStats.map(s => s.act), backgroundColor: bnStats.map(s => s.risk ? '#F43F5E' : '#10B981'), borderRadius: 6 }
             ]
           },
           options: {
@@ -2532,8 +2807,8 @@ window.DBN_UTILS = {
                   usePointStyle: true,
                   font: { family: 'Noto Sans Thai', size: 11 },
                   generateLabels: () => [
-                    { text: 'แผนฐาน (Plan FT)', fillStyle: '#CBD5E1', strokeStyle: '#CBD5E1', lineWidth: 0, pointStyle: 'circle' },
-                    { text: 'ทำงานจริงวันนี้ (ปกติ)', fillStyle: '#10B981', strokeStyle: '#10B981', lineWidth: 0, pointStyle: 'circle' },
+                    { text: isMultiDay ? 'แผนฐานสะสม (Plan FT)' : 'แผนฐาน (Plan FT)', fillStyle: '#CBD5E1', strokeStyle: '#CBD5E1', lineWidth: 0, pointStyle: 'circle' },
+                    { text: `${actLbl} (ปกติ)`, fillStyle: '#10B981', strokeStyle: '#10B981', lineWidth: 0, pointStyle: 'circle' },
                     { text: 'เสี่ยงคอขวด', fillStyle: '#F43F5E', strokeStyle: '#F43F5E', lineWidth: 0, pointStyle: 'circle' }
                   ]
                 }
@@ -2543,72 +2818,125 @@ window.DBN_UTILS = {
           }
         });
 
-        // Chart 3: Shift Coverage
+        // Chart 5: Shift Coverage
         const shifts = ['กะ 1', 'กะ 2', 'กะ 3'];
         makeDashChart('cOpsShift', {
           type: 'bar',
           data: {
             labels: shifts,
-            datasets: [{ label: 'คนทำงานจริง', data: shifts.map(s => working.filter(r => r.shift === s).length), backgroundColor: ['#0EA5E9','#F59E0B','#6366F1'], borderRadius: 8 }]
+            datasets: [{ label: isMultiDay ? 'คนทำงานจริงสะสม (คน-วัน)' : 'คนทำงานจริง', data: shifts.map(s => working.filter(r => r.shift === s).length), backgroundColor: ['#0EA5E9','#F59E0B','#6366F1'], borderRadius: 8 }]
           },
           options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true }, x: { grid: { display: false } } } }
         });
 
-        // 7-Day Trend Computation (Plan = FT + SUB FT, Actual = All Working incl. PT)
-        const curISO = document.getElementById('appDate').value || todayISO();
+        // Trend Computation (100% REAL DATA ONLY — ไม่สร้างตัวเลขจำลองปลอมในวันที่ยังไม่มีการบันทึก)
         const storeW = getStore();
         let gsHist = {};
         try { gsHist = JSON.parse(localStorage.getItem(GS_HISTORY_CACHE_KEY) || '{}'); } catch (e) {}
         const shFlt = document.getElementById('dashSlicerShift')?.value || 'ALL';
         const thDays = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
-        const planToday = planBaseList.length;
-        const actDemoBase = Math.max(working.length, planToday, 1);
-        const ot = working.reduce((s, r) => s + (Number(r.otHrs) || 0), 0);
-        const demoR = [0.95, 0.96, 0.92, 0.95, 0.90, 0.87];
-        const demoO = [26, 32, 40, 35, 45, 20];
-        const wLabels = [], wPlan = [], wAct = [], wOt = [];
-        for (let off = 6; off >= 0; off--) {
-          const p = curISO.split('-').map(Number);
-          const dt = new Date(p[0], p[1] - 1, p[2]);
-          dt.setDate(dt.getDate() - off);
-          const iso = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
-          wLabels.push(off === 0 ? 'วันนี้' : `${thDays[dt.getDay()]} ${dt.getDate()}`);
-          if (off === 0) {
-            wPlan.push(planToday); wAct.push(working.length); wOt.push(ot);
-          } else if (storeW[iso] && Array.isArray(storeW[iso].records)) {
-            const dr = storeW[iso].records.filter(r =>
-              (selectedChannel === 'ALL' || r.todayChannel === selectedChannel || r.homeChannel === selectedChannel) &&
-              (shFlt === 'ALL' || r.shift === shFlt)
-            );
-            const dw = dr.filter(isWorking);
-            wPlan.push(dr.filter(isPlanBase).length); wAct.push(dw.length); wOt.push(dw.reduce((s, r) => s + (Number(r.otHrs) || 0), 0));
-          } else if (selectedChannel === 'ALL' && shFlt === 'ALL' && gsHist[iso]) {
-            wPlan.push(gsHist[iso].plan || planToday); wAct.push(gsHist[iso].working || 0); wOt.push(gsHist[iso].ot || 0);
+        const wLabels = [], wPlan = [], wAct = [], wOt = [], wRecorded = [];
+        const weeklyTitleEl = document.getElementById('cOpsWeeklyTitle');
+        const weeklyPlanTitleEl = document.getElementById('cOpsWeeklyPlanTitle');
+
+        const calcDayMetrics = (rawRecs) => {
+          const shScoped = shFlt === 'ALL' ? rawRecs : rawRecs.filter(r => r.shift === shFlt);
+          const dHome = selectedChannel === 'ALL' ? shScoped : shScoped.filter(r => r.homeChannel === selectedChannel);
+          const dToday = selectedChannel === 'ALL' ? shScoped : shScoped.filter(r => r.todayChannel === selectedChannel);
+          const dWork = dToday.filter(isWorking);
+          const hasAnyAtt = shScoped.some(r => Boolean(r.attendance));
+          return {
+            plan: dHome.filter(isPlanBase).length,
+            act: dWork.length,
+            ot: dWork.reduce((s, r) => s + (Number(r.otHrs) || 0), 0),
+            recorded: hasAnyAtt
+          };
+        };
+
+        if (isMultiDay) {
+          if (weeklyTitleEl) weeklyTitleEl.textContent = `4. แนวโน้มเข้างาน & ชั่วโมง OT (${startDate} → ${endDate})`;
+          if (weeklyPlanTitleEl) weeklyPlanTitleEl.textContent = `6. แนวโน้ม Plan vs Actual รายวัน (${startDate} → ${endDate})`;
+
+          const pS = startDate.split('-').map(Number);
+          const pE = endDate.split('-').map(Number);
+          const spanDays = Math.round((new Date(pE[0], pE[1] - 1, pE[2]) - new Date(pS[0], pS[1] - 1, pS[2])) / 86400000) + 1;
+          let plotDates = [];
+          if (spanDays <= 62) {
+            for (let i = 0; i < spanDays; i++) plotDates.push(addDaysISO(startDate, i));
           } else {
-            const idx = 6 - off;
-            wPlan.push(planToday); wAct.push(Math.round(actDemoBase * demoR[idx])); wOt.push(demoO[idx]);
+            plotDates = matchedDates.length ? matchedDates.slice(-62) : [startDate, endDate];
+          }
+
+          plotDates.forEach(iso => {
+            const p = iso.split('-').map(Number);
+            const dt = new Date(p[0], p[1] - 1, p[2]);
+            wLabels.push(plotDates.length <= 10 ? `${thDays[dt.getDay()]} ${dt.getDate()}/${dt.getMonth()+1}` : `${dt.getDate()}/${dt.getMonth()+1}`);
+            if (byDate[iso]) {
+              const m = calcDayMetrics(byDate[iso]);
+              wPlan.push(m.plan); wAct.push(m.act); wOt.push(m.ot); wRecorded.push(m.recorded);
+            } else if (selectedChannel === 'ALL' && shFlt === 'ALL' && gsHist[iso]) {
+              wPlan.push(gsHist[iso].plan || 0);
+              wAct.push(gsHist[iso].working || 0);
+              wOt.push(gsHist[iso].ot || 0);
+              wRecorded.push((gsHist[iso].working || 0) > 0);
+            } else {
+              wPlan.push(0); wAct.push(0); wOt.push(0); wRecorded.push(false);
+            }
+          });
+        } else {
+          if (weeklyTitleEl) weeklyTitleEl.textContent = '4. แนวโน้มเข้างานรายสัปดาห์ & ชั่วโมง OT สะสม';
+          if (weeklyPlanTitleEl) weeklyPlanTitleEl.textContent = '6. แนวโน้มรายสัปดาห์ (Plan vs Actual) สะสม — เปรียบเทียบแผนกำลังคนกับยอดเข้างานจริง 7 วัน';
+
+          const curISO = endDate || todayISO();
+          const planToday = planBaseList.length;
+          const otToday = working.reduce((s, r) => s + (Number(r.otHrs) || 0), 0);
+          const todayHasAtt = list.some(r => Boolean(r.attendance));
+          for (let off = 6; off >= 0; off--) {
+            const p = curISO.split('-').map(Number);
+            const dt = new Date(p[0], p[1] - 1, p[2]);
+            dt.setDate(dt.getDate() - off);
+            const iso = `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+            wLabels.push(off === 0 ? (curISO === todayISO() ? 'วันนี้' : `${thDays[dt.getDay()]} ${dt.getDate()}/${dt.getMonth()+1}`) : `${thDays[dt.getDay()]} ${dt.getDate()}`);
+            if (off === 0) {
+              wPlan.push(planToday); wAct.push(working.length); wOt.push(otToday); wRecorded.push(todayHasAtt);
+            } else if (storeW[iso] && Array.isArray(storeW[iso].records)) {
+              const m = calcDayMetrics(syncEmpTypesFromMaster(storeW[iso].records));
+              wPlan.push(m.plan); wAct.push(m.act); wOt.push(m.ot); wRecorded.push(m.recorded);
+            } else if (selectedChannel === 'ALL' && shFlt === 'ALL' && gsHist[iso]) {
+              wPlan.push(gsHist[iso].plan || 0); wAct.push(gsHist[iso].working || 0); wOt.push(gsHist[iso].ot || 0); wRecorded.push((gsHist[iso].working || 0) > 0);
+            } else {
+              wPlan.push(0); wAct.push(0); wOt.push(0); wRecorded.push(false);
+            }
           }
         }
 
-        // Chart 4: Weekly Attendance & OT
+        // Chart 4: Attendance & OT Trend
         makeDashChart('cOpsWeekly', {
           type: 'bar',
           data: {
             labels: wLabels,
             datasets: [
-              { type: 'line', label: 'เข้างานจริง (คน)', data: wAct, borderColor: '#7C3AED', backgroundColor: 'rgba(124,58,237,0.12)', borderWidth: 2.6, fill: true, tension: 0.35, pointRadius: 4, pointBackgroundColor: '#7C3AED', yAxisID: 'y', order: 0 },
+              { type: 'line', label: 'เข้างานจริง (คน)', data: wAct, borderColor: '#7C3AED', backgroundColor: 'rgba(124,58,237,0.12)', borderWidth: 2.6, fill: true, tension: 0.35, pointRadius: wLabels.length > 20 ? 2.5 : 4, pointBackgroundColor: '#7C3AED', yAxisID: 'y', order: 0 },
               { type: 'bar', label: 'OT (ชม.)', data: wOt, backgroundColor: 'rgba(249,115,22,0.68)', borderRadius: 6, barPercentage: 0.48, yAxisID: 'y1', order: 1 }
             ]
           },
           options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 11 } } } }, scales: { y: { beginAtZero: true }, y1: { position: 'right', beginAtZero: true, grid: { display: false } }, x: { grid: { display: false } } } }
         });
 
-        // Chart 5: Weekly Trend (Plan vs Actual) — Combo Bar + Indigo Trend Line
-        const totWPlan = wPlan.reduce((a, b) => a + b, 0);
-        const totWAct  = wAct.reduce((a, b) => a + b, 0);
-        const avgFill  = totWPlan ? ((totWAct / totWPlan) * 100).toFixed(1) : '0.0';
-        const avgGap   = ((totWAct - totWPlan) / wPlan.length).toFixed(1);
-        document.getElementById('wkPlanActualAvg').textContent = `เฉลี่ย 7 วัน: ${avgFill}% · ส่วนต่างเฉลี่ย ${Number(avgGap) > 0 ? '+' : ''}${avgGap} คน/วัน`;
+        // Chart 6: Plan vs Actual Trend — Combo Bar + Indigo Trend Line (เฉลี่ยเฉพาะวันที่บันทึกสถานะเข้างานจริงแล้ว)
+        let recPlanSum = 0, recActSum = 0, recDayCnt = 0;
+        for (let i = 0; i < wLabels.length; i++) {
+          if (wRecorded[i]) {
+            recPlanSum += wPlan[i];
+            recActSum += wAct[i];
+            recDayCnt++;
+          }
+        }
+        const avgFill = recPlanSum ? ((recActSum / recPlanSum) * 100).toFixed(1) : '0.0';
+        const avgGap  = recDayCnt ? ((recActSum - recPlanSum) / recDayCnt).toFixed(1) : '0.0';
+        document.getElementById('wkPlanActualAvg').textContent = recDayCnt
+          ? `เฉลี่ย ${recDayCnt} วันที่มีข้อมูล: ${avgFill}% · ส่วนต่างเฉลี่ย ${Number(avgGap) > 0 ? '+' : ''}${avgGap} คน/วัน`
+          : 'ยังไม่มีข้อมูลการเข้างานที่บันทึกในช่วงนี้';
 
         makeDashChart('cOpsWeeklyPlanActual', {
           type: 'bar',
@@ -2646,7 +2974,7 @@ window.DBN_UTILS = {
                 borderColor: '#2563EB',
                 backgroundColor: '#2563EB',
                 borderWidth: 3,
-                pointRadius: 5.5,
+                pointRadius: wLabels.length > 20 ? 3 : 5.5,
                 pointHoverRadius: 7,
                 pointBackgroundColor: '#FFFFFF',
                 pointBorderColor: '#2563EB',
@@ -2670,6 +2998,7 @@ window.DBN_UTILS = {
                     if (plItem && acItem) {
                       const pl = plItem.parsed.y || 0;
                       const ac = acItem.parsed.y || 0;
+                      if (pl === 0 && ac === 0) return 'ยังไม่มีข้อมูลบันทึกวันนี้';
                       const diff = ac - pl;
                       const r = pl ? ((ac / pl) * 100).toFixed(1) : '0.0';
                       return `อัตราเข้างาน: ${r}% (ส่วนต่าง ${diff > 0 ? '+' : ''}${diff} คน)`;
@@ -2686,22 +3015,23 @@ window.DBN_UTILS = {
           }
         });
       } else {
-        // DECK 2: Workforce Structure Charts
+        // DECK 2: Workforce Structure Charts (ใช้โครงสร้างหัวคนจากวันล่าสุดในชุดข้อมูล ไม่คูณซ้ำตามจำนวนวัน)
+        const sList = structList;
         makeDashChart('cStrMix', {
           type: 'bar',
           data: {
             labels: CHANNELS,
             datasets: [
-              { label: 'PB ประจำ', data: CHANNELS.map(c => list.filter(r => r.homeChannel === c && r.aff === 'PB').length), backgroundColor: '#2563EB', borderRadius: 4 },
-              { label: 'SUB FT', data: CHANNELS.map(c => list.filter(r => r.homeChannel === c && r.empType === 'SUB Full time').length), backgroundColor: '#06B6D4', borderRadius: 4 },
-              { label: 'SUB PT', data: CHANNELS.map(c => list.filter(r => r.homeChannel === c && r.empType === 'SUB Part time').length), backgroundColor: '#F59E0B', borderRadius: 4 }
+              { label: 'PB ประจำ', data: CHANNELS.map(c => sList.filter(r => r.homeChannel === c && affLabel(r) === 'PB').length), backgroundColor: '#2563EB', borderRadius: 4 },
+              { label: 'SUB FT', data: CHANNELS.map(c => sList.filter(r => r.homeChannel === c && affLabel(r) !== 'PB' && isPlanBase(r)).length), backgroundColor: '#06B6D4', borderRadius: 4 },
+              { label: 'SUB PT', data: CHANNELS.map(c => sList.filter(r => r.homeChannel === c && affLabel(r) !== 'PB' && !isPlanBase(r)).length), backgroundColor: '#F59E0B', borderRadius: 4 }
             ]
           },
           options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true } }, plugins: { legend: { position: 'bottom', labels: { font: { family: 'Noto Sans Thai', size: 11 } } } } }
         });
 
         const vMap = { PB: 0, SUB: 0 };
-        list.forEach(r => { const k = affLabel(r); vMap[k] = (vMap[k] || 0) + 1; });
+        sList.forEach(r => { const k = affLabel(r); vMap[k] = (vMap[k] || 0) + 1; });
         const ve = Object.entries(vMap).filter(x => x[1] > 0);
         makeDashChart('cStrVendor', {
           type: 'doughnut',
@@ -2721,30 +3051,53 @@ window.DBN_UTILS = {
       }
     }
 
-    function renderDashBoard(list) {
-      const scoped = dashSelectedStation === 'ALL' ? list : list.filter(r => r.todayProcess === dashSelectedStation || r.homeProcess === dashSelectedStation);
-      const reallocs = scoped.filter(isReallocated);
+    function renderDashBoard(range) {
+      if (!range || !Array.isArray(range.list)) range = getDashRangeData();
+      const { isMultiDay, list, latestDayList } = range;
+      const homeList = selectedChannel === 'ALL' ? list : list.filter(r => r.homeChannel === selectedChannel);
+      const todayList = selectedChannel === 'ALL' ? list : list.filter(r => r.todayChannel === selectedChannel);
+      const structList = selectedChannel === 'ALL' ? latestDayList : latestDayList.filter(r => r.homeChannel === selectedChannel);
+
+      const scopedRealloc = dashSelectedStation === 'ALL' ? list : list.filter(r => r.todayProcess === dashSelectedStation || r.homeProcess === dashSelectedStation);
+      const scopedIssues = dashSelectedStation === 'ALL' ? homeList : homeList.filter(r => r.homeProcess === dashSelectedStation || r.todayProcess === dashSelectedStation);
+
+      const btabReallocEl = document.getElementById('btab-realloc');
+      if (btabReallocEl) btabReallocEl.textContent = isMultiDay ? '⇄ โยกช่วยงานช่วงนี้' : '⇄ โยกช่วยงานวันนี้';
+      const thMPlanEl = document.getElementById('thMatrixPlan');
+      const thMActEl = document.getElementById('thMatrixAct');
+      if (thMPlanEl) thMPlanEl.textContent = isMultiDay ? 'แผนฐานรวม (คน-วัน)' : 'แผนฐาน (FT)';
+      if (thMActEl) thMActEl.textContent = isMultiDay ? 'มาทำงานรวม' : 'มาทำงาน';
+
+      const reallocs = scopedRealloc.filter(isReallocated);
+      if (isMultiDay) reallocs.sort((a, b) => String(b._date || '').localeCompare(String(a._date || '')));
       document.getElementById('tbRealloc').innerHTML = reallocs.length ? reallocs.map(r => `
-        <tr class="hover:bg-violet-50/40"><td class="py-2.5 px-3 font-bold text-slate-800">${r.name} ${r.nick ? `<span class="font-normal text-slate-400">(${r.nick})</span>` : ''}</td><td class="py-2.5 px-3">${affLabel(r)}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 font-bold text-violet-700">${r.todayChannel} · ${r.todayProcess}</td><td class="py-2.5 px-3 text-center">${r.otHrs ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">+${r.otHrs}</span>` : '-'}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
+        <tr class="hover:bg-violet-50/40"><td class="py-2.5 px-3 font-bold text-slate-800">${isMultiDay && r._date ? `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] mr-1.5">${r._date}</span>` : ''}${r.name} ${r.nick ? `<span class="font-normal text-slate-400">(${r.nick})</span>` : ''}</td><td class="py-2.5 px-3">${affLabel(r)}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 font-bold text-violet-700">${r.todayChannel} · ${r.todayProcess}</td><td class="py-2.5 px-3 text-center">${r.otHrs ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">+${r.otHrs}</span>` : '-'}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
       `).join('') : `<tr><td colspan="6" class="py-6 text-center text-slate-400">ไม่มีรายการโยกงานในมุมมองนี้</td></tr>`;
 
-      const issues = scoped.filter(r => r.attendance && r.attendance !== 'Present');
+      const issues = scopedIssues.filter(r => r.attendance && r.attendance !== 'Present');
+      if (isMultiDay) issues.sort((a, b) => String(b._date || '').localeCompare(String(a._date || '')));
       const lbl = { Late: '⏰ มาสาย', Sick: '🩺 ลาป่วย', Leave: '📄 ลากิจ', Absent: '✖ ขาดงาน', Off: 'วันหยุด' };
       const tag = { Late: 'bg-amber-100 text-amber-800', Sick: 'bg-sky-100 text-sky-800', Leave: 'bg-violet-100 text-violet-800', Absent: 'bg-rose-100 text-rose-800', Off: 'bg-slate-100 text-slate-700' };
       document.getElementById('tbIssues').innerHTML = issues.length ? issues.map(r => `
-        <tr class="hover:bg-rose-50/40"><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${tag[r.attendance] || 'bg-slate-100 text-slate-700'}">${lbl[r.attendance] || r.attendance}${r.attendance === 'Late' ? ' ' + r.lateMin + 'น.' : ''}</span></td><td class="py-2.5 px-3 font-bold text-slate-800">${r.name}</td><td class="py-2.5 px-3">${affLabel(r)}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
+        <tr class="hover:bg-rose-50/40"><td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full font-bold text-[11px] ${tag[r.attendance] || 'bg-slate-100 text-slate-700'}">${lbl[r.attendance] || r.attendance}${r.attendance === 'Late' ? ' ' + r.lateMin + 'น.' : ''}</span></td><td class="py-2.5 px-3 font-bold text-slate-800">${isMultiDay && r._date ? `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[10px] mr-1.5">${r._date}</span>` : ''}${r.name}</td><td class="py-2.5 px-3">${affLabel(r)}</td><td class="py-2.5 px-3 text-slate-500">${r.homeChannel} · ${r.homeProcess}</td><td class="py-2.5 px-3 text-slate-500">${r.note || '-'}</td></tr>
       `).join('') : `<tr><td colspan="5" class="py-6 text-center text-emerald-600 font-semibold">✓ ไม่มีรายการขาด / ลา / สาย</td></tr>`;
 
-      document.getElementById('tbMatrix').innerHTML = CHANNELS.map(c => {
-        const sub = list.filter(r => r.homeChannel === c);
-        const planCh = sub.filter(isPlanBase).length;
-        const w = list.filter(r => isWorking(r) && r.todayChannel === c).length;
-        const pb = sub.filter(r => r.aff === 'PB').length;
-        const sft = sub.filter(r => r.aff !== 'PB' && isPlanBase(r)).length;
-        const spt = sub.filter(r => !isPlanBase(r)).length;
-        const spct = sub.length ? ((sft + spt) / sub.length * 100).toFixed(1) : '0.0';
-        return `<tr class="hover:bg-blue-50/40"><td class="py-2.5 px-3 font-bold text-slate-800">${c}</td><td class="py-2.5 px-3 text-right font-bold">${planCh}</td><td class="py-2.5 px-3 text-right font-bold text-emerald-700">${w}</td><td class="py-2.5 px-3 text-right">${pb}</td><td class="py-2.5 px-3 text-right">${sft}</td><td class="py-2.5 px-3 text-right">${spt}</td><td class="py-2.5 px-3 text-right font-bold ${Number(spct) > 65 ? 'text-rose-600' : 'text-slate-600'}">${spct}%</td></tr>`;
+      let totPlan = 0, totW = 0, totPb = 0, totSft = 0, totSpt = 0, totAll = 0;
+      const matrixRows = CHANNELS.map(c => {
+        const subRange = homeList.filter(r => r.homeChannel === c);
+        const planCh = subRange.filter(isPlanBase).length;
+        const w = todayList.filter(r => isWorking(r) && r.todayChannel === c).length;
+        const subStruct = structList.filter(r => r.homeChannel === c);
+        const pb = subStruct.filter(r => affLabel(r) === 'PB').length;
+        const sft = subStruct.filter(r => affLabel(r) !== 'PB' && isPlanBase(r)).length;
+        const spt = subStruct.filter(r => affLabel(r) !== 'PB' && !isPlanBase(r)).length;
+        const spct = subStruct.length ? ((sft + spt) / subStruct.length * 100).toFixed(1) : '0.0';
+        totPlan += planCh; totW += w; totPb += pb; totSft += sft; totSpt += spt; totAll += subStruct.length;
+        return `<tr class="hover:bg-blue-50/40"><td class="py-2.5 px-3 font-bold text-slate-800">${c}</td><td class="py-2.5 px-3 text-right font-bold">${planCh.toLocaleString()}</td><td class="py-2.5 px-3 text-right font-bold text-emerald-700">${w.toLocaleString()}</td><td class="py-2.5 px-3 text-right">${pb}</td><td class="py-2.5 px-3 text-right">${sft}</td><td class="py-2.5 px-3 text-right">${spt}</td><td class="py-2.5 px-3 text-right font-bold ${Number(spct) > 65 ? 'text-rose-600' : 'text-slate-600'}">${spct}%</td></tr>`;
       }).join('');
+      const totSpct = totAll ? ((totSft + totSpt) / totAll * 100).toFixed(1) : '0.0';
+      const totalRow = `<tr class="bg-slate-50 font-extrabold text-slate-900 border-t-2 border-slate-200"><td class="py-2.5 px-3">รวมทั้งหมด</td><td class="py-2.5 px-3 text-right">${totPlan.toLocaleString()}</td><td class="py-2.5 px-3 text-right text-emerald-700">${totW.toLocaleString()}</td><td class="py-2.5 px-3 text-right">${totPb}</td><td class="py-2.5 px-3 text-right">${totSft}</td><td class="py-2.5 px-3 text-right">${totSpt}</td><td class="py-2.5 px-3 text-right">${totSpct}%</td></tr>`;
+      document.getElementById('tbMatrix').innerHTML = matrixRows + totalRow;
     }
 
     // =========================================================================
@@ -3286,6 +3639,7 @@ window.DBN_UTILS = {
           verified: verifiedInfo,
           records: JSON.parse(JSON.stringify(draftRecords))
         };
+        dashRangeFetchCache.clear();
         try {
           const store = getStore();
           store[dateKey] = publishedEntry;
