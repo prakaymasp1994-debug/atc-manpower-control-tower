@@ -803,7 +803,7 @@ window.DBN_UTILS = {
         <div class="ct-card kpi-hover p-4 border-t-4 border-t-blue-600">
           <div class="text-xs text-slate-500 font-semibold">ออร์เดอร์เข้าทั้งหมด (Incoming Load)</div>
           <div id="ocKpiReqHrs" class="mt-2 text-2xl font-extrabold text-slate-900">0 ชม.งาน</div>
-          <div id="ocKpiReqUnits" class="mt-1.5 text-xs text-slate-500">รวม 0 Lines/Tasks ต่อวัน</div>
+          <div id="ocKpiReqUnits" class="mt-1.5 text-xs text-slate-500"><b>0</b> ใบ IF · <b>0</b> SKU Lines</div>
         </div>
 
         <div class="ct-card kpi-hover p-4 border-t-4 border-t-teal-600">
@@ -870,9 +870,12 @@ window.DBN_UTILS = {
               <span id="ocHandoffProdChip" class="hidden px-2.5 py-0.5 rounded-full bg-violet-100 border border-violet-200 text-violet-800 text-[10.5px] font-bold tabular"></span>
             </div>
             <h2 class="text-sm font-bold text-slate-900">3. ตารางคำนวณขีดความสามารถรายกระบวนการ (Order Volume ÷ Productivity Rate vs. Manpower)</h2>
-            <p class="text-xs text-slate-500">สูตร: <b>Capacity/วัน = จำนวนคน × Rate/ชม. × 8 ชม.</b> | <b>ต้องใช้จริง = ออร์เดอร์เข้า ÷ (Rate/ชม. × 8)</b> — ค่า Std. Rate ที่ปรับแก้จะถูกจดจำไว้อัตโนมัติ</p>
+            <p class="text-xs text-slate-500">สูตร: <b>Capacity/วัน = จำนวนคน × Rate/ชม. × 8 ชม.</b> | <b>ต้องใช้จริง = ออร์เดอร์เข้า ÷ (Rate/ชม. × 8)</b> — ระบบปรับ Rate ฝั่ง Outbound ให้ตรงกับผลงานเฉลี่ยจริงจาก Handoff อัตโนมัติ (แก้ไขมือได้)</p>
           </div>
-          <button onclick="resetOcRates()" class="no-print px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 transition">↺ คืนค่า Rate มาตรฐาน</button>
+          <div class="no-print flex flex-wrap items-center gap-1.5">
+            <button id="btnOcUseHandoffRates" onclick="applyHandoffBenchmarkRates(true)" class="hidden px-3 py-1.5 rounded-xl border border-violet-300 bg-violet-50 hover:bg-violet-100 text-xs font-bold text-violet-800 transition">⚡ ใช้ Rate เฉลี่ยจริง (Handoff)</button>
+            <button onclick="resetOcRates()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 transition">↺ คืนค่า Rate ตั้งต้น</button>
+          </div>
         </div>
 
         <div class="overflow-x-auto">
@@ -907,20 +910,20 @@ window.DBN_UTILS = {
             <div>
               <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">WAREHOUSE GROUP CAPACITY</span>
               <h2 class="text-sm font-bold text-slate-900">Order vs Capacity แยก 3 กลุ่มคลัง</h2>
-              <p class="text-xs text-slate-500">เทียบ Capacity (Lines) กับออร์เดอร์เข้าจริง และ % Load (แยก B-Quik EDI ชัดเจน)</p>
+              <p class="text-xs text-slate-500">เทียบ Capacity จากความเร็วจริงเฉลี่ยของคนกับออร์เดอร์เข้าจริง (แยก B-Quik EDI ชัดเจน)</p>
             </div>
-            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10.5px] font-bold">407 · 408 · BQ</span>
+            <span id="ocChCompareRateBadge" class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10.5px] font-bold tabular">407 · 408 · BQ</span>
           </div>
           <div class="h-64 flex-1"><canvas id="cOcChannelCompare"></canvas></div>
         </div>
 
-        <!-- New Chart B: 7-Day Order Trend (PB 407 / Online 408 / B-Quik Separate) vs Actual Working HC -->
+        <!-- New Chart B: 7-Day Order Trend (PB 407 / Online 408 / B-Quik Separate) vs Actual Working HC & Real Capacity -->
         <div class="ct-card p-5 lg:col-span-7 border-t-[3px] border-t-teal-500 flex flex-col">
           <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
             <div>
-              <span class="text-[10px] font-bold uppercase tracking-wider text-teal-600">7-DAY ORDER TREND vs MANPOWER</span>
-              <h2 class="text-sm font-bold text-slate-900">แนวโน้มออร์เดอร์ 7 วันย้อนหลัง เทียบกำลังคนเข้างานจริง</h2>
-              <p class="text-xs text-slate-500">แท่งซ้าย = PB 3PL (407+408) · แท่งขวา = B-Quik แยก · เส้นม่วง = กำลังคนเข้างานจริง (คน)</p>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-teal-600">7-DAY ORDER TREND vs REAL CAPACITY &amp; MANPOWER</span>
+              <h2 class="text-sm font-bold text-slate-900">แนวโน้มออร์เดอร์ 7 วันย้อนหลัง เทียบขีดความสามารถและกำลังคนจริง</h2>
+              <p class="text-xs text-slate-500">แท่งซ้าย = PB (407+408) · เส้นประ = Capacity จริง PB (เฉลี่ย Handoff) · แท่งขวา = B-Quik · เส้นม่วง = กำลังคนจริง</p>
             </div>
             <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
               <span id="ocTrend7dAvg" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-[10.5px] font-bold tabular">เฉลี่ย 7 วัน: -</span>
@@ -934,179 +937,13 @@ window.DBN_UTILS = {
         </div>
       </section>
 
-      <!-- Row 5: SIMILAN SUPPORT HANDOFF OPERATION LOG (คลัง 407 รายพนักงาน) -->
-      <section class="ct-card p-5 border-t-[3px] border-t-violet-500 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2.5 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 text-white text-[10px] font-bold uppercase">HANDOFF LOG • คลัง 407</span>
-              <h2 class="text-sm font-bold text-slate-900">4. การปล่อยงาน–รับเอกสารคืนรายพนักงาน (Similan Handoff &amp; Productivity)</h2>
-            </div>
-            <p class="text-xs text-slate-500 mt-0.5">ดึงรายบรรทัดจาก NetSuite (<b>customrecord_atc_sup_handoff</b> → แท็บ <b>Handoff_Log</b>) ตัด ROSTER/CANCELLED และแยกใบยกเลิก CFR ออกจากงานค้างจริง</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold tabular">
-            <span id="hoCfrBadge" class="hidden px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-600">CFR ยกเลิก: 0 ใบ</span>
-            <span id="hoCarryOverBadge" class="hidden px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800">ค้างจากวันก่อน: 0 ใบ</span>
-          </div>
-        </div>
-
-        <!-- 6 Handoff KPI Cards -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 tabular">
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-50 via-white to-blue-50 border border-indigo-200/80">
-            <div class="text-[11px] font-bold text-indigo-800">📤 ปล่อยงานแล้ว (Unique IF)</div>
-            <div id="hoKpiReleased" class="mt-1.5 text-2xl font-extrabold text-indigo-900">0</div>
-            <div id="hoKpiReleaseCov" class="mt-1 text-[10.5px] text-indigo-600 font-semibold">0.0% ของออเดอร์ 407 PB</div>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-teal-50 border border-emerald-200/80">
-            <div class="text-[11px] font-bold text-emerald-800">✅ จบงานสมบูรณ์</div>
-            <div id="hoKpiCompleted" class="mt-1.5 text-2xl font-extrabold text-emerald-700">0</div>
-            <div id="hoKpiReturnedSub" class="mt-1 text-[10.5px] text-emerald-600 font-semibold">คืนเอกสารแล้ว 0 ใบ</div>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-sky-50 via-white to-cyan-50 border border-sky-200/80">
-            <div class="text-[11px] font-bold text-sky-800">🏃 กำลังหยิบ (IN_PROGRESS)</div>
-            <div id="hoKpiInProgress" class="mt-1.5 text-2xl font-extrabold text-sky-700">0</div>
-            <div class="mt-1 text-[10.5px] text-sky-600 font-medium">ยังไม่คืนใบ &amp; ยังไม่แพ็ค</div>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-amber-50 via-white to-yellow-50 border border-amber-200/90">
-            <div class="text-[11px] font-bold text-amber-800">🟡 แพ็คแล้วรอคืนใบ</div>
-            <div id="hoKpiWaitReturn" class="mt-1.5 text-2xl font-extrabold text-amber-600">0</div>
-            <div class="mt-1 text-[10.5px] text-amber-700 font-medium">WAIT_RETURN_READY</div>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-rose-50 via-white to-pink-50 border border-rose-200/90">
-            <div class="text-[11px] font-bold text-rose-800">🔴 คืนใบแล้วไม่ปิด Similan</div>
-            <div id="hoKpiGapSimilan" class="mt-1.5 text-2xl font-extrabold text-rose-600">0</div>
-            <div class="mt-1 text-[10.5px] text-rose-600 font-medium">GAP_SIMILAN (ต้องตรวจ)</div>
-          </div>
-
-          <div class="p-3.5 rounded-2xl bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 border border-violet-200/80">
-            <div class="text-[11px] font-bold text-violet-900">⏱ เวลาเฉลี่ยต่อใบ</div>
-            <div id="hoKpiAvgTime" class="mt-1.5 text-2xl font-extrabold text-violet-700">-</div>
-            <div id="hoKpiPickersSub" class="mt-1 text-[10.5px] text-violet-600 font-semibold">พนักงานรับงาน 0 คน</div>
-          </div>
-        </div>
-
-        <!-- 2 Handoff Charts: Hourly Release vs Return + Group Breakdown -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div class="lg:col-span-8 p-4 rounded-2xl bg-[#F8FAFF] border border-indigo-100">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-              <div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">HOURLY RELEASE vs RETURN PACE</span>
-                <h3 class="text-xs sm:text-[13px] font-bold text-slate-900">ยอดปล่อยงาน vs รับเอกสารคืนรายชั่วโมง (เทียบออเดอร์คลัง 407 PB)</h3>
-              </div>
-              <span id="hoPaceNote" class="text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold tabular">08:00 – 19:00</span>
-            </div>
-            <div class="h-56"><canvas id="cHoHourly"></canvas></div>
-          </div>
-
-          <div class="lg:col-span-4 p-4 rounded-2xl bg-[#FAF8FF] border border-violet-100 flex flex-col">
-            <div class="mb-2">
-              <span class="text-[10px] font-bold uppercase tracking-wider text-violet-600">ASSIGNEE GROUP MIX</span>
-              <h3 class="text-xs sm:text-[13px] font-bold text-slate-900">สัดส่วนผลงานตามกลุ่มพนักงาน</h3>
-            </div>
-            <div class="h-40"><canvas id="cHoGroup"></canvas></div>
-            <div id="hoGroupStats" class="mt-2.5 grid grid-cols-2 gap-1.5 text-[10.5px] tabular"></div>
-          </div>
-        </div>
-
-        <!-- Switchable Leaderboard & Handoff Detail Table -->
-        <div class="pt-1">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div class="no-print inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200/80 gap-1">
-              <button type="button" onclick="setHoSubTab('leaderboard')" id="hoTab-leaderboard" class="sub-tab-btn active">🏆 Leaderboard รายพนักงาน</button>
-              <button type="button" onclick="setHoSubTab('detail')" id="hoTab-detail" class="sub-tab-btn">📋 รายละเอียดใบงาน Handoff รายใบ</button>
-            </div>
-            <div id="hoLeaderboardFilters" class="no-print flex items-center gap-1.5 text-xs">
-              <select id="hoLbGroupFlt" onchange="renderHoLeaderboard()" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold cursor-pointer">
-                <option value="ALL">ทุกกลุ่มพนักงาน</option>
-                <option value="พนักงาน PB">พนักงาน PB</option>
-                <option value="ซับ PB">ซับ PB</option>
-                <option value="พนักงาน AutoCorp">พนักงาน AutoCorp</option>
-                <option value="อื่นๆ">อื่นๆ</option>
-              </select>
-            </div>
-            <div id="hoDetailFilters" class="hidden no-print flex flex-wrap items-center gap-1.5 text-xs">
-              <input id="hoSearch" type="text" oninput="renderHoDetailTable(true)" placeholder="🔍 ค้นหาเลข IF / SO / พนักงาน..." class="px-3 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-800 w-48 sm:w-56 focus:outline-none focus:border-violet-500" />
-              <select id="hoGroupFlt" onchange="renderHoDetailTable(true)" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold cursor-pointer">
-                <option value="ALL">ทุกกลุ่มพนักงาน</option>
-                <option value="พนักงาน PB">พนักงาน PB</option>
-                <option value="ซับ PB">ซับ PB</option>
-                <option value="พนักงาน AutoCorp">พนักงาน AutoCorp</option>
-                <option value="อื่นๆ">อื่นๆ</option>
-              </select>
-              <select id="hoStateFlt" onchange="renderHoDetailTable(true)" class="px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-bold cursor-pointer">
-                <option value="ALL">ทุกสถานะเทียบ Similan</option>
-                <option value="IN_PROGRESS">🏃 กำลังหยิบ (IN_PROGRESS)</option>
-                <option value="WAIT_RETURN_READY">🟡 แพ็คแล้วรอคืนใบ (WAIT_RETURN_READY)</option>
-                <option value="GAP_SIMILAN">🔴 คืนใบแล้วไม่ปิด Similan (GAP_SIMILAN)</option>
-                <option value="COMPLETED">✅ จบงานสมบูรณ์ (COMPLETED)</option>
-                <option value="CFR_CANCELLED">⚫ ยกเลิก CFR (CFR_CANCELLED)</option>
-              </select>
-            </div>
-          </div>
-
-          <!-- Sub-Tab 1: Leaderboard -->
-          <div id="hoPanel-leaderboard" class="overflow-x-auto max-h-[360px] overflow-y-auto border border-slate-200/80 rounded-xl">
-            <table class="w-full text-xs text-left border-collapse tabular">
-              <thead class="sticky top-0 z-10 bg-violet-50 text-violet-950 font-bold border-b border-violet-200/80">
-                <tr>
-                  <th class="py-2.5 px-2.5 text-center w-12">อันดับ</th>
-                  <th class="py-2.5 px-3">พนักงาน (คลิกดูรายใบได้)</th>
-                  <th class="py-2.5 px-3">กลุ่มพนักงาน</th>
-                  <th class="py-2.5 px-2.5 text-right">รับงาน (Unique IF)</th>
-                  <th class="py-2.5 px-2.5 text-right">รอบปล่อย</th>
-                  <th class="py-2.5 px-2.5 text-right">คืนแล้ว</th>
-                  <th class="py-2.5 px-2.5 text-right">ค้างอยู่</th>
-                  <th class="py-2.5 px-3 text-right">เวลาเฉลี่ย / ใบ</th>
-                  <th class="py-2.5 px-3 text-right">% ปิด Similan</th>
-                </tr>
-              </thead>
-              <tbody id="hoLeaderboardBody" class="divide-y divide-slate-100 bg-white"></tbody>
-            </table>
-          </div>
-
-          <!-- Sub-Tab 2: Handoff Detail Rows -->
-          <div id="hoPanel-detail" class="hidden">
-            <div class="overflow-x-auto max-h-[400px] overflow-y-auto border border-slate-200/80 rounded-xl">
-              <table class="w-full text-xs text-left border-collapse tabular">
-                <thead class="sticky top-0 z-10 bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
-                  <tr>
-                    <th class="py-2.5 px-2.5 text-center w-10">#</th>
-                    <th class="py-2.5 px-3">เลขที่ IF / SO</th>
-                    <th class="py-2.5 px-3">พนักงานผู้รับงาน</th>
-                    <th class="py-2.5 px-2.5 text-center">งาน</th>
-                    <th class="py-2.5 px-3">ปล่อยงาน</th>
-                    <th class="py-2.5 px-3">รับคืนเอกสาร</th>
-                    <th class="py-2.5 px-2.5 text-right">ระยะเวลา</th>
-                    <th class="py-2.5 px-2.5 text-center">ใบงาน</th>
-                    <th class="py-2.5 px-3 text-center">เทียบ Similan (Reconcile)</th>
-                  </tr>
-                </thead>
-                <tbody id="hoDetailBody" class="divide-y divide-slate-100 bg-white"></tbody>
-              </table>
-            </div>
-            <div class="no-print mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-              <span id="hoDetailPageInfo" class="font-medium">แสดง 0 รายการ</span>
-              <div class="flex items-center gap-1.5">
-                <button type="button" onclick="changeHoDetailPage(-1)" id="btnHoPrev" class="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold disabled:opacity-40">← ก่อนหน้า</button>
-                <span id="hoDetailPageNum" class="px-2.5 py-1 rounded-lg bg-slate-100 font-bold text-slate-800">1 / 1</span>
-                <button type="button" onclick="changeHoDetailPage(1)" id="btnHoNext" class="px-3 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-bold disabled:opacity-40">ถัดไป →</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Row 6: Line-by-Line Auditable IF List Table (ตรงตามรายการในชีต Order_IF_List) -->
+      <!-- Row 5: Line-by-Line Auditable IF List Table (ตรงตามรายการในชีต Order_IF_List) -->
       <section class="ct-card p-5">
         <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
           <div>
             <div class="flex flex-wrap items-center gap-2">
               <span class="px-2.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold uppercase">AUDIT TABLE • ORDER_IF_LIST</span>
-              <h2 class="text-sm font-bold text-slate-900">5. รายการใบ Item Fulfillment (IF) จาก NetSuite รายบรรทัด</h2>
+              <h2 class="text-sm font-bold text-slate-900">4. รายการใบ Item Fulfillment (IF) จาก NetSuite รายบรรทัด</h2>
               <span id="ocIfCountLabel" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-[11px] font-bold tabular">0 รายการ</span>
             </div>
             <p class="text-xs text-slate-500 mt-0.5">แสดงข้อมูลรายใบตรงกับแท็บ <b>Order_IF_List</b> ใน Google Sheet ค้นหาและตรวจสอบได้ทุกใบ IF</p>
@@ -4403,6 +4240,142 @@ window.DBN_UTILS = {
       }
     }
 
+    let ocUsingHandoffRates = false;
+    let ocManualRateDeclined = false;
+
+    function getOcHandoffProductivity() {
+      const empty = {
+        hasData: false, daysMeasured: 0, sampleIf: 0, totalActiveHrs: 0, avgPickersPerDay: 0,
+        avgIfPerHr: 0, avgIfPerDay8h: 0, avgLinesPer407If: 2.7, avgLinesPerHr: 0, avgLinesPerDay8h: 0,
+        suggestedRates: null, sourceLabel: ''
+      };
+      if (!ocLiveOrderData) return empty;
+      // แหล่งที่ 1: ค่าเฉลี่ยย้อนหลัง 30 วันจาก Google Apps Script (แม่นสุด)
+      const srv = ocLiveOrderData.productivity;
+      if (srv && srv.hasData && Number(srv.avgIfPerHr) > 0) {
+        return {
+          ...empty,
+          ...srv,
+          sourceLabel: srv.daysMeasured > 1 ? `Handoff ${srv.daysMeasured} วัน` : 'Handoff วันนี้'
+        };
+      }
+      // แหล่งที่ 2 (Fallback): คำนวณสดจาก handoff.rows วันปัจจุบัน (รวมช่วงซ้อน Batch และใช้เฉพาะใบที่คืนในวันเดียวกัน)
+      const rows = (ocLiveOrderData.handoff && Array.isArray(ocLiveOrderData.handoff.rows)) ? ocLiveOrderData.handoff.rows : [];
+      if (!rows.length) return empty;
+      const g407 = ocLiveOrderData.groups?.NORMAL_407_PB;
+      let avgLinesPer407If = (g407 && g407.totalIf > 0 && g407.skuLines > 0) ? (g407.skuLines / g407.totalIf) : 2.7;
+      avgLinesPer407If = Math.max(1.0, Math.min(20.0, Math.round(avgLinesPer407If * 100) / 100));
+
+      const buckets = {};
+      const parseLocalMs = (s) => {
+        const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+        if (!m) return null;
+        return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)).getTime();
+      };
+      rows.forEach(r => {
+        if (!r || r.status !== 'RETURNED' || r.reconcile === 'CFR_CANCELLED' || !r.shortName || !r.relAt || !r.retAt) return;
+        const relDate = String(r.relAt).slice(0, 10);
+        if (String(r.retAt).slice(0, 10) !== relDate) return;
+        const ms1 = parseLocalMs(r.relAt), ms2 = parseLocalMs(r.retAt);
+        if (ms1 === null || ms2 === null || ms2 <= ms1 || (ms2 - ms1) > 12 * 3600000) return;
+        const bk = `${relDate}|${r.shortName}`;
+        if (!buckets[bk]) buckets[bk] = { intervals: [], ifKeys: {} };
+        buckets[bk].intervals.push([ms1, ms2]);
+        buckets[bk].ifKeys[r.ifId || r.ifNo || r.id] = true;
+      });
+
+      let totalHrs = 0, totalIf = 0, pickers = 0;
+      Object.values(buckets).forEach(b => {
+        const ivs = b.intervals.sort((a, c) => a[0] - c[0]);
+        const merged = [];
+        ivs.forEach(iv => {
+          if (!merged.length || iv[0] > merged[merged.length - 1][1]) merged.push([iv[0], iv[1]]);
+          else if (iv[1] > merged[merged.length - 1][1]) merged[merged.length - 1][1] = iv[1];
+        });
+        const hrs = merged.reduce((s, m) => s + (m[1] - m[0]) / 3600000, 0);
+        const cnt = Object.keys(b.ifKeys).length;
+        if (hrs < 0.25 || hrs > 14 || cnt <= 0) return;
+        totalHrs += hrs; totalIf += cnt; pickers++;
+      });
+      if (totalIf < 5 || totalHrs < 1) return empty;
+      const avgIfPerHr = Math.round((totalIf / totalHrs) * 100) / 100;
+      const avgIfPerDay8h = Math.round(avgIfPerHr * 8 * 10) / 10;
+      const avgLinesPerHr = Math.round(avgIfPerHr * avgLinesPer407If * 10) / 10;
+      const avgLinesPerDay8h = Math.round(avgLinesPerHr * 8);
+      const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v)));
+      return {
+        hasData: true, daysMeasured: 1, sampleIf: totalIf, totalActiveHrs: Math.round(totalHrs * 10) / 10,
+        avgPickersPerDay: pickers, avgIfPerHr, avgIfPerDay8h, avgLinesPer407If, avgLinesPerHr, avgLinesPerDay8h,
+        suggestedRates: {
+          pck: clampNum(avgLinesPerHr / 0.50, 4, 40),
+          qc:  clampNum(avgLinesPerHr / 0.25, 8, 60),
+          pak: clampNum(avgIfPerHr / 0.30, 3, 30)
+        },
+        sourceLabel: 'Handoff วันนี้'
+      };
+    }
+
+    function applyHandoffBenchmarkRates(fromButton) {
+      const prod = getOcHandoffProductivity();
+      if (!prod.hasData || !prod.suggestedRates) {
+        if (fromButton) showToast('⚠ ยังไม่มีข้อมูลผลงานเฉลี่ยจาก Handoff เพียงพอ (กดดึง NetSuite ล่าสุดก่อนครับ)');
+        return false;
+      }
+      const saved = loadSavedOcRates();
+      const hasManualOut = Boolean(saved.pck || saved.qc || saved.pak);
+      if (!fromButton && (ocManualRateDeclined || hasManualOut)) return false;
+
+      if (fromButton) {
+        ocManualRateDeclined = false;
+        delete saved.pck; delete saved.qc; delete saved.pak;
+        saveOcRates(saved);
+      }
+      ocRows.forEach(r => {
+        if (prod.suggestedRates[r.id]) r.rate = prod.suggestedRates[r.id];
+      });
+      ocUsingHandoffRates = true;
+      if (fromButton) {
+        renderOrderCapAll();
+        showToast(`⚡ ปรับ Rate ตามผลงานเฉลี่ยจริง (${prod.sourceLabel}): PICK ${prod.suggestedRates.pck} · QC ${prod.suggestedRates.qc} · PACK ${prod.suggestedRates.pak}`);
+      }
+      return true;
+    }
+
+    // อัตราผลผลิตเฉลี่ยจริงแบบครบวงจร (หยิบ+ตรวจ+แพ็ค ต่อคนต่อวัน 8 ชม.) สำหรับคำนวณ Capacity แยกกลุ่มคลังและแนวโน้ม 7 วัน
+    function getOcChannelRates() {
+      const prod = getOcHandoffProductivity();
+      const saved = loadSavedOcRates();
+      const hasManualOut = Boolean(saved.pck || saved.qc || saved.pak);
+      if (prod.hasData && !ocManualRateDeclined && !hasManualOut && prod.avgLinesPerDay8h > 0) {
+        return {
+          linesPerPersonDay: prod.avgLinesPerDay8h,
+          ifPerPersonDay: prod.avgIfPerDay8h,
+          linesPerPersonHr: prod.avgLinesPerHr,
+          ifPerPersonHr: prod.avgIfPerHr,
+          avgLinesPerIf: prod.avgLinesPer407If || 2.7,
+          fromHandoff: true,
+          basisLabel: prod.sourceLabel
+        };
+      }
+      const rPck = ocRows.find(r => r.id === 'pck')?.rate || 14;
+      const rQc  = ocRows.find(r => r.id === 'qc')?.rate  || 21;
+      const rPak = ocRows.find(r => r.id === 'pak')?.rate || 16;
+      const avgLinesPerIf = prod.avgLinesPer407If || 2.7;
+      // รวมเวลารอบงานจริง (Harmonic sum) ของ PICK + QC + PACK เพื่อไม่ให้คิด Capacity เกินจริง
+      const endToEndLinesHr = 1 / ((1 / rPck) + (1 / rQc) + (1 / (rPak * avgLinesPerIf)));
+      const linesPerPersonDay = Math.max(8, Math.round(endToEndLinesHr * 8));
+      const ifPerPersonDay = Math.max(3, Math.round((linesPerPersonDay / avgLinesPerIf) * 10) / 10);
+      return {
+        linesPerPersonDay,
+        ifPerPersonDay,
+        linesPerPersonHr: Math.round(endToEndLinesHr * 10) / 10,
+        ifPerPersonHr: Math.round((ifPerPersonDay / 8) * 100) / 100,
+        avgLinesPerIf,
+        fromHandoff: false,
+        basisLabel: 'Rate ตาราง'
+      };
+    }
+
     function updateOcField(id, field, val) {
       const r = ocRows.find(x => x.id === id);
       if (!r) return;
@@ -4413,18 +4386,21 @@ window.DBN_UTILS = {
         const rates = loadSavedOcRates();
         rates[id] = num;
         saveOcRates(rates);
+        if (id === 'pck' || id === 'qc' || id === 'pak') ocUsingHandoffRates = false;
       }
       renderOrderCapAll();
     }
 
     function resetOcRates() {
+      ocManualRateDeclined = true;
+      ocUsingHandoffRates = false;
       saveOcRates({});
       ocRows.forEach(r => {
         const def = OC_DEFAULT_DEFS.find(d => d.id === r.id);
         if (def) r.rate = def.defRate;
       });
       renderOrderCapAll();
-      showToast('↺ คืนค่า Std. Rate มาตรฐานเรียบร้อย');
+      showToast('↺ คืนค่า Std. Rate ตั้งต้นเรียบร้อย (กดปุ่มสีม่วงเพื่อกลับไปใช้ค่าเฉลี่ยจริงจาก Handoff ได้)');
     }
 
     function computeOcRow(r) {
@@ -4466,7 +4442,11 @@ window.DBN_UTILS = {
         }
       }
       if (noteEl) {
-        noteEl.textContent = `กำลังคน: ${ocManualHcOverride ? 'ปรับแก้เองชั่วคราว (Manual)' : ocHcSourceLabel} · ฐานออร์เดอร์: IF คลัง 407/408 (แยก B-Quik EDI ออก) · วันที่ ${dateKey}`;
+        const chR = getOcChannelRates();
+        const rateNote = chR.fromHandoff
+          ? `ความเร็วจริง (${chR.basisLabel}): ${chR.ifPerPersonHr} ใบ/ชม. · ~${chR.linesPerPersonDay} Lines/คน/วัน`
+          : `ความเร็วตามตาราง (~${chR.linesPerPersonDay} Lines/คน/วัน)`;
+        noteEl.textContent = `กำลังคน: ${ocManualHcOverride ? 'ปรับแก้เองชั่วคราว (Manual)' : ocHcSourceLabel} · ${rateNote} · วันที่ ${dateKey}`;
       }
 
       // Similan WMS Live Progress Strip
@@ -4501,8 +4481,26 @@ window.DBN_UTILS = {
       const totalGapHC = visible.reduce((s, r) => s + r.gapHC, 0);
       const totalOTNeed = visible.reduce((s, r) => s + r.otHrsNeed, 0);
 
+      const byId = Object.fromEntries(computedAll.map(r => [r.id, r]));
+      const pbIfCnt = Number(byId.cs?.orders) || Number(byId.pak?.orders) || 0;
+      const pbSkuCnt = Number(byId.pck?.orders) || 0;
+      const inbGrCnt = Number(byId.de?.orders) || 0;
+      const inbLinesCnt = Number(byId.rcv?.orders) || 0;
+
       document.getElementById('ocKpiReqHrs').textContent = `${Math.round(totReqHrs).toLocaleString()} ชม.งาน`;
-      document.getElementById('ocKpiReqUnits').textContent = `รวม ${totOrders.toLocaleString()} Lines/Tasks ต่อวัน`;
+      const reqUnitsEl = document.getElementById('ocKpiReqUnits');
+      if (totOrders === 0) {
+        reqUnitsEl.innerHTML = 'ยังไม่มีออร์เดอร์เข้าวันนี้ (<b>0</b> ใบ IF · <b>0</b> SKU Lines)';
+      } else if (scope === 'Inbound') {
+        reqUnitsEl.innerHTML = `<b>${inbGrCnt.toLocaleString()}</b> ใบรับเข้า (GR) · <b>${inbLinesCnt.toLocaleString()}</b> Lines`;
+      } else if (scope === 'CS') {
+        reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF (CS / Billing)`;
+      } else if (scope === 'Outbound') {
+        reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF · <b>${pbSkuCnt.toLocaleString()}</b> SKU Lines`;
+      } else {
+        reqUnitsEl.innerHTML = `<b>${pbIfCnt.toLocaleString()}</b> ใบ IF · <b>${pbSkuCnt.toLocaleString()}</b> SKU Lines`
+          + (inbLinesCnt > 0 ? ` <span class="text-slate-400">(รับเข้า ${inbLinesCnt.toLocaleString()} Lines)</span>` : '');
+      }
       document.getElementById('ocKpiCapHrs').textContent = `${Math.round(totCapHrs).toLocaleString()} ชม.คน`;
       document.getElementById('ocKpiCapOT').innerHTML = `รวม OT สูงสุด (+2 ชม.): <b>${Math.round(totCapHrs * 1.25).toLocaleString()} ชม.</b>`;
 
@@ -4530,7 +4528,7 @@ window.DBN_UTILS = {
 
       renderOcTable(visible);
       renderOcChannelCards();
-      renderOcHandoffAll();
+      updateOcProductivityBanner();
       renderOcIfList(false);
       const ocPageEl = document.getElementById('page-ordercap');
       if (ocPageEl && !ocPageEl.classList.contains('hidden')) {
@@ -4546,9 +4544,15 @@ window.DBN_UTILS = {
       const recs = getOcRecordsForDate(dateKey);
       const workingAll = recs.filter(isWorking);
       const useActual = workingAll.length > 0;
-      const pickRate = (ocRows.find(r => r.id === 'pck')?.rate || 14) * 8;
+      const chRates = getOcChannelRates();
+      const linesPerDay = chRates.linesPerPersonDay;
       const liveGroups = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
       const simMult = ocMode !== 'live' ? (OC_PRESETS[ocMode]?.chMult || { BQ: 0.94, 'Non-BQ': 0.98, Online: 0.92 }) : null;
+
+      const badgeEl = document.getElementById('ocChCompareRateBadge');
+      if (badgeEl) {
+        badgeEl.textContent = `ฐาน ${chRates.basisLabel}: ~${linesPerDay.toLocaleString()} Lines/คน/วัน`;
+      }
 
       const defs = [
         { key: 'Non-BQ', grpKey: 'NORMAL_407_PB', label: 'คลัง 407 · Non-BQ (PB)', barColor: '#3B82F6' },
@@ -4560,12 +4564,12 @@ window.DBN_UTILS = {
         const activeHC = recs.filter(r => r.homeChannel === c.key).length;
         const planHC   = recs.filter(r => isPlanBase(r) && r.homeChannel === c.key).length;
         const deployHC = useActual ? workingAll.filter(r => r.todayChannel === c.key).length : planHC;
-        const capLines = deployHC * pickRate;
+        const capLines = Math.round(deployHC * linesPerDay);
         const grp = liveGroups ? liveGroups[c.grpKey] : null;
         const lines = grp ? (Number(grp.skuLines) || 0) : (simMult ? Math.round(capLines * (simMult[c.key] || 0.9)) : 0);
         const totalIf = grp ? (Number(grp.totalIf) || 0) : 0;
         const loadPct = capLines > 0 ? +((lines / capLines) * 100).toFixed(1) : (lines > 0 ? 200 : 0);
-        const gapPpl = pickRate > 0 ? +((deployHC - (lines / pickRate)).toFixed(1)) : 0;
+        const gapPpl = linesPerDay > 0 ? +((deployHC - (lines / linesPerDay)).toFixed(1)) : 0;
         return { ...c, activeHC, deployHC, capLines, lines, totalIf, loadPct, gapPpl };
       });
 
@@ -4574,7 +4578,7 @@ window.DBN_UTILS = {
         data: {
           labels: stats.map(s => s.label),
           datasets: [
-            { label: 'Capacity ปกติ 8 ชม. (Lines)', data: stats.map(s => s.capLines), backgroundColor: '#CBD5E1', borderRadius: 6, yAxisID: 'y' },
+            { label: `Capacity จริง (${linesPerDay} Lines/คน/วัน)`, data: stats.map(s => s.capLines), backgroundColor: '#CBD5E1', borderRadius: 6, yAxisID: 'y' },
             {
               label: 'ออร์เดอร์เข้าจริง (SKU Lines)',
               data: stats.map(s => s.lines),
@@ -4611,6 +4615,7 @@ window.DBN_UTILS = {
                   const ifTxt = s.totalIf ? ` · ${s.totalIf.toLocaleString()} ใบ IF` : '';
                   return [
                     `กำลังคน: ${s.deployHC} / ${s.activeHC} Active${ifTxt}`,
+                    `ฐานความเร็ว: ${chRates.linesPerPersonHr} Lines/ชม. (${chRates.basisLabel})`,
                     `% Load จริง: ${s.loadPct.toFixed(1)}% (ส่วนต่าง ${s.gapPpl >= 0 ? '+' : ''}${s.gapPpl} คน)`
                   ];
                 }
@@ -4634,6 +4639,13 @@ window.DBN_UTILS = {
       let gsHist = {};
       try { gsHist = JSON.parse(localStorage.getItem(GS_HISTORY_CACHE_KEY) || '{}'); } catch (e) {}
 
+      const chRates = getOcChannelRates();
+      const defaultRecs = buildDefaultRecords(false);
+      const planTotalHC = defaultRecs.filter(isPlanBase).length || 66;
+      const planPbHC = defaultRecs.filter(r => isPlanBase(r) && (r.homeChannel === 'Non-BQ' || r.homeChannel === 'Online')).length || 29;
+      const pbShareRatio = planPbHC / planTotalHC;
+      const unitPerPersonDay = metric === 'lines' ? chRates.linesPerPersonDay : chRates.ifPerPersonDay;
+
       // ใช้ข้อมูล 7 วันจริงจาก Google Sheet (Order_Trend_7D + Order_IF_List) ถ้ายังไม่มีสร้างกรอบ 7 วันเปล่า
       let rows7 = (ocLiveOrderData && Array.isArray(ocLiveOrderData.trend7d) && ocLiveOrderData.trend7d.length)
         ? ocLiveOrderData.trend7d
@@ -4653,12 +4665,13 @@ window.DBN_UTILS = {
             pb407Lines: lg ? (lg.NORMAL_407_PB?.skuLines || 0) : 0,
             online408Lines: lg ? (lg.ONLINE_408?.skuLines || 0) : 0,
             bqLines: lg ? (lg.BQUIK_EDI?.skuLines || 0) : 0,
-            workingHC: null
+            workingHC: null,
+            pbWorkingHC: null
           });
         }
       }
 
-      const labels = [], pb407Arr = [], on408Arr = [], bqArr = [], hcArr = [];
+      const labels = [], pb407Arr = [], on408Arr = [], bqArr = [], hcArr = [], pbCapArr = [], pbHcUsedArr = [];
       let pbSum = 0, bqSum = 0, activeDays = 0;
 
       rows7.forEach(item => {
@@ -4679,30 +4692,46 @@ window.DBN_UTILS = {
           activeDays++;
         }
 
-        // กำลังคนเข้างานจริง: localStorage (ล่าสุดในเครื่อง) -> Daily_Tracking จาก G-Sheet -> gsHist -> null
-        let hc = null;
+        // กำลังคนเข้างานจริง (รวมทั้งหมด และเฉพาะทีม PB: Non-BQ + Online)
+        let hc = null, pbHc = null;
         if (publishedEntry && publishedEntry.date === item.date && Array.isArray(publishedEntry.records)) {
-          const w = publishedEntry.records.filter(isWorking).length;
-          if (w > 0 || publishedEntry.records.some(r => Boolean(r.attendance))) hc = w;
+          const wList = publishedEntry.records.filter(isWorking);
+          if (wList.length > 0 || publishedEntry.records.some(r => Boolean(r.attendance))) {
+            hc = wList.length;
+            pbHc = wList.filter(r => r.todayChannel === 'Non-BQ' || r.todayChannel === 'Online').length;
+          }
         }
         if (hc === null && store[item.date] && Array.isArray(store[item.date].records)) {
-          const w = store[item.date].records.filter(isWorking).length;
-          if (w > 0 || store[item.date].records.some(r => Boolean(r.attendance))) hc = w;
+          const wList = store[item.date].records.filter(isWorking);
+          if (wList.length > 0 || store[item.date].records.some(r => Boolean(r.attendance))) {
+            hc = wList.length;
+            pbHc = wList.filter(r => r.todayChannel === 'Non-BQ' || r.todayChannel === 'Online').length;
+          }
         }
         if (hc === null && item.workingHC !== null && item.workingHC !== undefined) {
           hc = Number(item.workingHC);
+          if (item.pbWorkingHC !== null && item.pbWorkingHC !== undefined && Number(item.pbWorkingHC) > 0) {
+            pbHc = Number(item.pbWorkingHC);
+          }
         }
         if (hc === null && gsHist[item.date] && Number(gsHist[item.date].working) > 0) {
           hc = Number(gsHist[item.date].working);
         }
         hcArr.push(hc);
+
+        // คำนวณ Capacity จริงของทีม PB (Non-BQ + Online) ด้วยค่าเฉลี่ยผลงานจริงจาก Handoff
+        const effPbHc = (pbHc !== null && pbHc > 0)
+          ? pbHc
+          : (hc !== null && hc > 0 ? Math.max(1, Math.round(hc * pbShareRatio)) : planPbHC);
+        pbHcUsedArr.push(effPbHc);
+        pbCapArr.push(Math.round(effPbHc * unitPerPersonDay));
       });
 
       const unitLbl = metric === 'lines' ? 'Lines' : 'IF';
       const avgEl = document.getElementById('ocTrend7dAvg');
       if (avgEl) {
         avgEl.textContent = activeDays
-          ? `เฉลี่ย ${activeDays} วัน PB: ${Math.round(pbSum / activeDays).toLocaleString()} ${unitLbl}/วัน · B-Quik: ${Math.round(bqSum / activeDays).toLocaleString()}`
+          ? `เฉลี่ย ${activeDays} วัน PB: ${Math.round(pbSum / activeDays).toLocaleString()} ${unitLbl}/วัน · Cap จริง ~${Math.round(planPbHC * unitPerPersonDay).toLocaleString()}`
           : 'ยังไม่มีข้อมูลย้อนหลัง 7 วัน (กดดึง NetSuite ล่าสุด)';
       }
 
@@ -4711,11 +4740,28 @@ window.DBN_UTILS = {
         data: {
           labels,
           datasets: [
-            { label: `คลัง 407 ปกติ PB (${unitLbl})`, data: pb407Arr, backgroundColor: '#3B82F6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 2 },
-            { label: `คลัง 408 Online PB (${unitLbl})`, data: on408Arr, backgroundColor: '#14B8A6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 2 },
-            { label: `B-Quik EDI แยก (${unitLbl})`, data: bqArr, backgroundColor: 'rgba(245, 158, 11, 0.72)', borderColor: '#D97706', borderWidth: 1, borderRadius: 4, stack: 'bq', yAxisID: 'y', order: 2 },
+            { label: `คลัง 407 ปกติ PB (${unitLbl})`, data: pb407Arr, backgroundColor: '#3B82F6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 3 },
+            { label: `คลัง 408 Online PB (${unitLbl})`, data: on408Arr, backgroundColor: '#14B8A6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 3 },
+            { label: `B-Quik EDI แยก (${unitLbl})`, data: bqArr, backgroundColor: 'rgba(245, 158, 11, 0.72)', borderColor: '#D97706', borderWidth: 1, borderRadius: 4, stack: 'bq', yAxisID: 'y', order: 3 },
             {
-              label: 'กำลังคนเข้างานจริง (คน)',
+              label: `Capacity จริง PB (${chRates.basisLabel})`,
+              data: pbCapArr,
+              type: 'line',
+              stack: 'cap',
+              borderColor: '#E11D48',
+              backgroundColor: 'rgba(225, 29, 72, 0.08)',
+              borderDash: [6, 4],
+              borderWidth: 2.2,
+              pointRadius: 3.5,
+              pointBackgroundColor: '#FFFFFF',
+              pointBorderColor: '#E11D48',
+              pointBorderWidth: 2,
+              tension: 0.15,
+              yAxisID: 'y',
+              order: 1
+            },
+            {
+              label: 'กำลังคนเข้างานจริงรวม (คน)',
               data: hcArr,
               type: 'line',
               borderColor: '#7C3AED',
@@ -4735,23 +4781,28 @@ window.DBN_UTILS = {
           responsive: true, maintainAspectRatio: false,
           interaction: { mode: 'index', intersect: false },
           plugins: {
-            legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 11 } } },
+            legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 10.5 } } },
             tooltip: {
               callbacks: {
                 afterBody: (items) => {
                   const idx = items[0]?.dataIndex;
                   if (idx === undefined) return '';
                   const pbTot = (pb407Arr[idx] || 0) + (on408Arr[idx] || 0);
-                  const hcVal = hcArr[idx];
-                  const ratio = (hcVal && hcVal > 0 && pbTot > 0) ? ` · เฉลี่ย ${(pbTot / hcVal).toFixed(1)} ${unitLbl}/คน` : '';
-                  return `รวม PB 3PL (407+408): ${pbTot.toLocaleString()} ${unitLbl}${ratio}`;
+                  const capVal = pbCapArr[idx] || 0;
+                  const pbHcVal = pbHcUsedArr[idx] || planPbHC;
+                  const loadPct = capVal > 0 ? ((pbTot / capVal) * 100).toFixed(0) : '0';
+                  const statusTxt = pbTot === 0 ? '' : (pbTot > capVal ? ' ⚠ เกินกำลังคน' : ' ✓ รองรับได้');
+                  return [
+                    `รวม PB 3PL (407+408): ${pbTot.toLocaleString()} ${unitLbl}`,
+                    `Capacity จริง PB (${pbHcVal} คน × ${unitPerPersonDay} ${unitLbl}/วัน): ${capVal.toLocaleString()} ${unitLbl} (${loadPct}%${statusTxt})`
+                  ];
                 }
               }
             }
           },
           scales: {
             x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'Noto Sans Thai', weight: '600', size: 10.5 } } },
-            y: { stacked: true, beginAtZero: true, grid: { color: '#E6F4F0' }, title: { display: true, text: `ปริมาณออร์เดอร์ (${unitLbl})`, font: { family: 'Noto Sans Thai', size: 10.5 } } },
+            y: { stacked: true, beginAtZero: true, grid: { color: '#E6F4F0' }, title: { display: true, text: `ปริมาณออร์เดอร์ / Capacity (${unitLbl})`, font: { family: 'Noto Sans Thai', size: 10.5 } } },
             y1: { position: 'right', beginAtZero: true, suggestedMax: 90, grid: { display: false }, ticks: { color: '#7C3AED' }, title: { display: true, text: 'กำลังคนจริง (คน)', color: '#7C3AED', font: { family: 'Noto Sans Thai', size: 10.5 } } }
           }
         }
@@ -4908,7 +4959,8 @@ window.DBN_UTILS = {
       const recs = getOcRecordsForDate(dateKey);
       const workingAll = recs.filter(isWorking);
       const useActual = workingAll.length > 0;
-      const pickRate = (ocRows.find(r => r.id === 'pck')?.rate || 14) * 8;
+      const chRates = getOcChannelRates();
+      const linesPerDay = chRates.linesPerPersonDay;
       const liveGroups = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
       const simMult = ocMode !== 'live' ? (OC_PRESETS[ocMode]?.chMult || { BQ: 0.94, 'Non-BQ': 0.98, Online: 0.92 }) : null;
 
@@ -4922,12 +4974,12 @@ window.DBN_UTILS = {
         const activeHC = recs.filter(r => r.homeChannel === c.key).length;
         const planHC   = recs.filter(r => isPlanBase(r) && r.homeChannel === c.key).length;
         const deployHC = useActual ? workingAll.filter(r => r.todayChannel === c.key).length : planHC;
-        const capLines = deployHC * pickRate;
+        const capLines = Math.round(deployHC * linesPerDay);
         const grp = liveGroups ? liveGroups[c.grpKey] : null;
         const orderCnt = grp ? (Number(grp.skuLines) || 0) : (simMult ? Math.round(capLines * (simMult[c.key] || 0.9)) : 0);
         const loadPct  = capLines > 0 ? (orderCnt / capLines) * 100 : (orderCnt > 0 ? 999 : 0);
         const over     = loadPct > 100;
-        const reqHC    = pickRate > 0 ? (orderCnt / pickRate) : 0;
+        const reqHC    = linesPerDay > 0 ? (orderCnt / linesPerDay) : 0;
         const gapPpl   = Math.round((deployHC - reqHC) * 10) / 10;
 
         let extraHtml = '';
@@ -4958,7 +5010,7 @@ window.DBN_UTILS = {
             </div>
             <div class="mt-3 grid grid-cols-3 gap-2 text-xs">
               <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">${useActual ? 'เข้างานจริง' : 'แผนฐาน FT'}</div><div class="font-extrabold text-slate-900 text-sm">${deployHC} <span class="text-[10px] font-normal text-slate-400">/ ${activeHC}</span></div></div>
-              <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">Cap (Lines)</div><div class="font-extrabold text-slate-900 text-sm">${capLines.toLocaleString()}</div></div>
+              <div class="p-2 rounded-xl bg-slate-50" title="คำนวณจาก ${deployHC} คน × ${linesPerDay} Lines/คน/วัน (${chRates.basisLabel})"><div class="text-slate-400">Cap (${linesPerDay}/คน)</div><div class="font-extrabold text-slate-900 text-sm">${capLines.toLocaleString()}</div></div>
               <div class="p-2 rounded-xl bg-slate-50"><div class="text-slate-400">SKU Lines</div><div class="font-extrabold ${over ? 'text-rose-600' : 'text-teal-700'} text-sm">${orderCnt.toLocaleString()}</div></div>
             </div>
             ${extraHtml}
@@ -5099,283 +5151,24 @@ window.DBN_UTILS = {
     }
 
     // =========================================================================
-    // HANDOFF ANALYTICS ENGINE (customrecord_atc_sup_handoff — คลัง 407)
+    // REAL WORKER PRODUCTIVITY BENCHMARK BANNER (คำนวณจาก Handoff_Log เบื้องหลัง)
     // =========================================================================
-    let hoActiveSubTab = 'leaderboard';
-    let hoDetailPage = 1;
-    const HO_DETAIL_PAGE_SIZE = 50;
-
-    function formatMinTH(mins) {
-      if (mins === null || mins === undefined || isNaN(mins) || mins <= 0) return '-';
-      const m = Math.round(mins);
-      if (m < 60) return `${m} น.`;
-      const h = Math.floor(m / 60);
-      const rm = m % 60;
-      return rm ? `${h} ชม. ${rm} น.` : `${h} ชม.`;
-    }
-
-    function hoReconcileBadge(state) {
-      const map = {
-        COMPLETED:         { lbl: '✅ จบงานสมบูรณ์',     cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
-        IN_PROGRESS:       { lbl: '🏃 กำลังหยิบ',        cls: 'bg-sky-100 text-sky-800 border-sky-200' },
-        WAIT_RETURN_READY: { lbl: '🟡 แพ็คแล้วรอคืนใบ',  cls: 'bg-amber-100 text-amber-800 border-amber-300' },
-        GAP_SIMILAN:       { lbl: '🔴 คืนใบไม่ปิด Similan', cls: 'bg-rose-100 text-rose-800 border-rose-300' },
-        CFR_CANCELLED:     { lbl: '⚫ ยกเลิก CFR',        cls: 'bg-slate-200 text-slate-600 border-slate-300' }
-      };
-      const meta = map[state] || { lbl: state || '-', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
-      return `<span class="inline-block px-2 py-0.5 rounded-full border text-[10.5px] font-bold whitespace-nowrap ${meta.cls}">${meta.lbl}</span>`;
-    }
-
-    function hoGroupBadge(grp) {
-      if (grp === 'พนักงาน PB') return `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-[10.5px]">พนักงาน PB</span>`;
-      if (grp === 'ซับ PB') return `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[10.5px]">ซับ PB</span>`;
-      if (grp === 'พนักงาน AutoCorp') return `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-bold text-[10.5px]">พนักงาน AutoCorp</span>`;
-      return `<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold text-[10.5px]">${grp || 'อื่นๆ'}</span>`;
-    }
-
-    function setHoSubTab(tab) {
-      hoActiveSubTab = tab;
-      document.getElementById('hoTab-leaderboard')?.classList.toggle('active', tab === 'leaderboard');
-      document.getElementById('hoTab-detail')?.classList.toggle('active', tab === 'detail');
-      document.getElementById('hoPanel-leaderboard')?.classList.toggle('hidden', tab !== 'leaderboard');
-      document.getElementById('hoPanel-detail')?.classList.toggle('hidden', tab !== 'detail');
-      document.getElementById('hoLeaderboardFilters')?.classList.toggle('hidden', tab !== 'leaderboard');
-      document.getElementById('hoDetailFilters')?.classList.toggle('hidden', tab !== 'detail');
-      if (tab === 'detail') renderHoDetailTable(false);
-      else renderHoLeaderboard();
-    }
-
-    function focusHoAssignee(shortName) {
-      const sEl = document.getElementById('hoSearch');
-      if (sEl) sEl.value = shortName;
-      const gEl = document.getElementById('hoGroupFlt');
-      if (gEl) gEl.value = 'ALL';
-      const stEl = document.getElementById('hoStateFlt');
-      if (stEl) stEl.value = 'ALL';
-      hoDetailPage = 1;
-      setHoSubTab('detail');
-    }
-
-    function changeHoDetailPage(delta) {
-      hoDetailPage = Math.max(1, hoDetailPage + delta);
-      renderHoDetailTable(false);
-    }
-
-    function renderOcHandoffAll() {
-      const ho = (ocLiveOrderData && ocLiveOrderData.handoff) ? ocLiveOrderData.handoff : null;
-      const kpi = (ho && ho.kpi) ? ho.kpi : {
-        totalUniqueIf: 0, totalRounds: 0, returnedIf: 0, completedIf: 0,
-        inProgressIf: 0, waitReturnReadyIf: 0, gapSimilanIf: 0, cfrCancelledIf: 0,
-        avgTurnaroundMin: 0, activePickers: 0, pb407TotalIf: 0, releaseCoveragePct: 0, carryOverOpenIf: 0
-      };
-
-      // Real productivity chip on Capacity Model Table
+    function updateOcProductivityBanner() {
+      const prod = getOcHandoffProductivity();
       const prodChip = document.getElementById('ocHandoffProdChip');
+      const useBtn = document.getElementById('btnOcUseHandoffRates');
       if (prodChip) {
-        if (ho && ho.hasData && kpi.avgTurnaroundMin > 0) {
-          const perHr = (60 / kpi.avgTurnaroundMin).toFixed(1);
-          prodChip.textContent = `⚡ หน้างานจริงคลัง 407: เฉลี่ย ${formatMinTH(kpi.avgTurnaroundMin)}/ใบ (≈ ${perHr} ใบ/คน/ชม.) · รับงาน ${kpi.activePickers} คน`;
+        if (prod.hasData) {
+          const activeTag = ocUsingHandoffRates ? ' · ใช้งานอยู่' : '';
+          prodChip.textContent = `⚡ ผลงานเฉลี่ยจริง (${prod.sourceLabel} · ${prod.sampleIf.toLocaleString()} ใบ): ${prod.avgIfPerHr} ใบ/คน/ชม. (${prod.avgLinesPerHr} Lines/ชม. ≈ ${prod.avgLinesPerDay8h} Lines/วัน)${activeTag}`;
           prodChip.classList.remove('hidden');
         } else {
           prodChip.classList.add('hidden');
         }
       }
-
-      // 6 KPI Cards & Badges
-      document.getElementById('hoKpiReleased').textContent = (kpi.totalUniqueIf || 0).toLocaleString();
-      document.getElementById('hoKpiReleaseCov').textContent = kpi.pb407TotalIf
-        ? `${kpi.releaseCoveragePct}% ของ 407 PB (${kpi.pb407TotalIf} IF · ${kpi.totalRounds} รอบ)`
-        : `${kpi.totalRounds || 0} รอบปล่อยงาน`;
-      document.getElementById('hoKpiCompleted').textContent = (kpi.completedIf || 0).toLocaleString();
-      document.getElementById('hoKpiReturnedSub').textContent = `สแกนคืนใบแล้ว ${(kpi.returnedIf || 0).toLocaleString()} ใบ`;
-      document.getElementById('hoKpiInProgress').textContent = (kpi.inProgressIf || 0).toLocaleString();
-      document.getElementById('hoKpiWaitReturn').textContent = (kpi.waitReturnReadyIf || 0).toLocaleString();
-      document.getElementById('hoKpiGapSimilan').textContent = (kpi.gapSimilanIf || 0).toLocaleString();
-      document.getElementById('hoKpiAvgTime').textContent = formatMinTH(kpi.avgTurnaroundMin);
-      document.getElementById('hoKpiPickersSub').textContent = `พนักงานรับงานวันนี้ ${kpi.activePickers || 0} คน`;
-
-      const cfrEl = document.getElementById('hoCfrBadge');
-      if (cfrEl) {
-        cfrEl.textContent = `⚫ CFR ยกเลิก: ${kpi.cfrCancelledIf || 0} ใบ (แยกออกจากงานค้าง)`;
-        cfrEl.classList.toggle('hidden', !(kpi.cfrCancelledIf > 0));
+      if (useBtn) {
+        useBtn.classList.toggle('hidden', !prod.hasData || ocUsingHandoffRates);
       }
-      const coEl = document.getElementById('hoCarryOverBadge');
-      if (coEl) {
-        coEl.textContent = `⚠ ค้างจากวันก่อนหน้า: ${kpi.carryOverOpenIf || 0} ใบ`;
-        coEl.classList.toggle('hidden', !(kpi.carryOverOpenIf > 0));
-      }
-
-      // Charts (render when visible)
-      const ocPageEl = document.getElementById('page-ordercap');
-      if (ocPageEl && !ocPageEl.classList.contains('hidden')) {
-        const hr = (ho && ho.hourly) ? ho.hourly : {
-          released: OC_WAVE_HOURS.map(() => 0),
-          returned: OC_WAVE_HOURS.map(() => 0),
-          pb407If:  OC_WAVE_HOURS.map(() => 0)
-        };
-        makeDashChart('cHoHourly', {
-          type: 'bar',
-          data: {
-            labels: OC_WAVE_HOURS,
-            datasets: [
-              { label: 'ออเดอร์ 407 PB ทั้งหมด (IF)', data: hr.pb407If, backgroundColor: '#CBD5E1', borderRadius: 5, order: 3 },
-              { label: 'ปล่อยงานแล้ว (Released)', data: hr.released, backgroundColor: '#6366F1', borderRadius: 5, order: 2 },
-              { label: 'รับเอกสารคืน (Returned)', data: hr.returned, type: 'line', borderColor: '#10B981', backgroundColor: '#10B981', borderWidth: 2.5, tension: 0.3, pointRadius: 4, order: 1 }
-            ]
-          },
-          options: {
-            responsive: true, maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 11 } } } },
-            scales: { x: { grid: { display: false }, ticks: { font: { size: 10.5 } } }, y: { beginAtZero: true, grid: { color: '#EEF2FF' } } }
-          }
-        });
-
-        const byGrp = (ho && ho.byGroup) ? ho.byGroup : {};
-        const grpOrder = ['พนักงาน PB', 'ซับ PB', 'พนักงาน AutoCorp', 'อื่นๆ'];
-        const grpColors = ['#2563EB', '#F59E0B', '#6366F1', '#94A3B8'];
-        const grpVals = grpOrder.map(g => (byGrp[g]?.uniqueIf || 0));
-        const hasAnyGrp = grpVals.some(v => v > 0);
-        makeDashChart('cHoGroup', {
-          type: 'doughnut',
-          data: {
-            labels: hasAnyGrp ? grpOrder.filter((_, i) => grpVals[i] > 0) : ['ยังไม่มีข้อมูล'],
-            datasets: [{
-              data: hasAnyGrp ? grpVals.filter(v => v > 0) : [1],
-              backgroundColor: hasAnyGrp ? grpColors.filter((_, i) => grpVals[i] > 0) : ['#E2E8F0'],
-              borderWidth: 2, borderColor: '#FFF'
-            }]
-          },
-          options: { responsive: true, maintainAspectRatio: false, cutout: '58%', plugins: { legend: { position: 'right', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 10.5 } } } } }
-        });
-
-        const grpBox = document.getElementById('hoGroupStats');
-        if (grpBox) {
-          grpBox.innerHTML = grpOrder.filter(g => (byGrp[g]?.uniqueIf || 0) > 0).map(g => {
-            const st = byGrp[g];
-            return `<div class="p-2 rounded-xl bg-white border border-slate-200/80">
-              <div class="font-bold text-slate-700 truncate">${g}</div>
-              <div class="text-slate-900 font-extrabold">${st.uniqueIf} ใบ <span class="font-normal text-slate-400">· เฉลี่ย ${formatMinTH(st.avgMin)}</span></div>
-            </div>`;
-          }).join('') || '<div class="col-span-2 text-center text-slate-400 py-1">ยังไม่มีข้อมูลปล่อยงานวันนี้</div>';
-        }
-      }
-
-      renderHoLeaderboard();
-      if (hoActiveSubTab === 'detail') renderHoDetailTable(false);
-    }
-
-    function renderHoLeaderboard() {
-      const tbody = document.getElementById('hoLeaderboardBody');
-      if (!tbody) return;
-      const all = (ocLiveOrderData && ocLiveOrderData.handoff && Array.isArray(ocLiveOrderData.handoff.leaderboard))
-        ? ocLiveOrderData.handoff.leaderboard : [];
-      const grpFlt = document.getElementById('hoLbGroupFlt')?.value || 'ALL';
-      const rows = grpFlt === 'ALL' ? all : all.filter(p => p.group === grpFlt);
-
-      if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-7 text-center text-slate-400">ยังไม่มีข้อมูล Handoff ในวันที่เลือก — กดปุ่ม "🔄 ดึง NetSuite ล่าสุด" ด้านบนได้เลยครับ</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = rows.map((p, idx) => {
-        const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : idx === 2 ? '🥉' : `${idx + 1}`;
-        const safeName = (p.name || '').split("'").join("\\'");
-        return `
-          <tr onclick="focusHoAssignee('${safeName}')" class="hover:bg-violet-50/50 cursor-pointer transition">
-            <td class="py-2.5 px-2.5 text-center font-extrabold text-slate-700">${medal}</td>
-            <td class="py-2.5 px-3 font-bold text-slate-900">${p.name}</td>
-            <td class="py-2.5 px-3">${hoGroupBadge(p.group)}</td>
-            <td class="py-2.5 px-2.5 text-right font-extrabold text-indigo-700">${p.uniqueIf.toLocaleString()}</td>
-            <td class="py-2.5 px-2.5 text-right text-slate-500">${p.rounds.toLocaleString()}</td>
-            <td class="py-2.5 px-2.5 text-right font-bold text-emerald-700">${p.returned.toLocaleString()}</td>
-            <td class="py-2.5 px-2.5 text-right font-bold ${p.open > 0 ? 'text-amber-600' : 'text-slate-400'}">${p.open.toLocaleString()}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-violet-700">${formatMinTH(p.avgMin)}</td>
-            <td class="py-2.5 px-3 text-right">
-              <span class="px-2 py-0.5 rounded-full font-bold text-[10.5px] ${p.packedPct >= 80 ? 'bg-emerald-100 text-emerald-800' : p.packedPct >= 40 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'}">${p.packedPct.toFixed(1)}%</span>
-            </td>
-          </tr>
-        `;
-      }).join('');
-    }
-
-    function renderHoDetailTable(resetPage) {
-      if (resetPage) hoDetailPage = 1;
-      const tbody = document.getElementById('hoDetailBody');
-      if (!tbody) return;
-      const all = (ocLiveOrderData && ocLiveOrderData.handoff && Array.isArray(ocLiveOrderData.handoff.rows))
-        ? ocLiveOrderData.handoff.rows : [];
-      const q = (document.getElementById('hoSearch')?.value || '').trim().toLowerCase();
-      const gFlt = document.getElementById('hoGroupFlt')?.value || 'ALL';
-      const sFlt = document.getElementById('hoStateFlt')?.value || 'ALL';
-
-      const filtered = all.filter(r => {
-        if (gFlt !== 'ALL' && r.group !== gFlt) return false;
-        if (sFlt !== 'ALL' && r.reconcile !== sFlt) return false;
-        if (q) {
-          const hay = `${r.ifNo} ${r.soNo} ${r.fullName} ${r.shortName} ${r.group} ${r.task} ${r.note}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      });
-
-      const totalPages = Math.max(1, Math.ceil(filtered.length / HO_DETAIL_PAGE_SIZE));
-      if (hoDetailPage > totalPages) hoDetailPage = totalPages;
-      const startIdx = (hoDetailPage - 1) * HO_DETAIL_PAGE_SIZE;
-      const pageRows = filtered.slice(startIdx, startIdx + HO_DETAIL_PAGE_SIZE);
-
-      const infoEl = document.getElementById('hoDetailPageInfo');
-      if (infoEl) {
-        infoEl.textContent = filtered.length
-          ? `แสดง ${(startIdx + 1).toLocaleString()} – ${(startIdx + pageRows.length).toLocaleString()} จากทั้งหมด ${filtered.length.toLocaleString()} รายการ`
-          : 'แสดง 0 รายการ';
-      }
-      const numEl = document.getElementById('hoDetailPageNum');
-      if (numEl) numEl.textContent = `${hoDetailPage} / ${totalPages}`;
-      const pBtn = document.getElementById('btnHoPrev');
-      const nBtn = document.getElementById('btnHoNext');
-      if (pBtn) pBtn.disabled = hoDetailPage <= 1;
-      if (nBtn) nBtn.disabled = hoDetailPage >= totalPages;
-
-      if (!pageRows.length) {
-        tbody.innerHTML = `<tr><td colspan="9" class="py-7 text-center text-slate-400">ไม่พบรายการใบงาน Handoff ที่ตรงตามเงื่อนไข</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = pageRows.map((r, i) => {
-        const durTxt = r.status === 'RETURNED'
-          ? `<span class="font-bold text-violet-700">${formatMinTH(r.durMin)}</span>`
-          : (r.reconcile === 'CFR_CANCELLED'
-              ? '<span class="text-slate-400">-</span>'
-              : `<span class="font-bold text-amber-600">ค้าง ${formatMinTH(r.openElapsedMin)}</span>`);
-        const stBadge = r.status === 'RETURNED'
-          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10.5px]">RETURNED</span>`
-          : `<span class="px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 font-bold text-[10.5px]">RELEASED</span>`;
-        const relShort = r.relAt ? r.relAt.replace(/^\d{4}-/, '') : '-';
-        const retShort = r.retAt ? r.retAt.replace(/^\d{4}-/, '') : '-';
-        return `
-          <tr class="hover:bg-violet-50/35 transition">
-            <td class="py-2 px-2.5 text-center text-slate-400 font-semibold">${startIdx + i + 1}</td>
-            <td class="py-2 px-3">
-              <div class="font-extrabold text-slate-900 font-mono">${r.ifNo || '-'}</div>
-              <div class="text-[10.5px] text-slate-400 font-mono">${r.soNo || '-'}</div>
-            </td>
-            <td class="py-2 px-3">
-              <div class="font-bold text-slate-900">${r.shortName || '-'}</div>
-              <div class="mt-0.5">${hoGroupBadge(r.group)}</div>
-            </td>
-            <td class="py-2 px-2.5 text-center"><span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px] font-bold">${r.task || '-'}</span></td>
-            <td class="py-2 px-3 font-mono text-[11px] text-slate-700">${relShort}${r.relBy ? `<div class="text-[10px] text-slate-400">โดย ${r.relBy}</div>` : ''}</td>
-            <td class="py-2 px-3 font-mono text-[11px] text-slate-700">${retShort}${r.retBy ? `<div class="text-[10px] text-slate-400">โดย ${r.retBy}</div>` : ''}</td>
-            <td class="py-2 px-2.5 text-right">${durTxt}</td>
-            <td class="py-2 px-2.5 text-center">${stBadge}</td>
-            <td class="py-2 px-3 text-center">
-              ${hoReconcileBadge(r.reconcile)}
-              ${r.simCode ? `<div class="text-[9.5px] text-slate-400 mt-0.5">Similan: ${r.simLabel || r.simCode}</div>` : ''}
-            </td>
-          </tr>
-        `;
-      }).join('');
     }
 
     async function fetchOcOrdersFromGSheet(silent) {
@@ -5391,12 +5184,12 @@ window.DBN_UTILS = {
         if (json && json.ok) {
           ocLiveOrderData = json;
           ocIfPage = 1;
-          hoDetailPage = 1;
+          applyHandoffBenchmarkRates(false);
           if (ocMode === 'live') {
             applyOcLiveTotalsToRows();
             renderOrderCapAll();
           } else {
-            renderOcHandoffAll();
+            updateOcProductivityBanner();
             renderOcIfList(true);
           }
         }
@@ -5425,6 +5218,7 @@ window.DBN_UTILS = {
           const b = document.getElementById('ocMode-' + k);
           if (b) b.classList.toggle('active', k === 'live');
         });
+        applyHandoffBenchmarkRates(false);
         applyOcLiveTotalsToRows();
         renderOrderCapAll();
         showToast(`✅ ${json.syncMessage || 'ดึงยอดออร์เดอร์ล่าสุดจาก NetSuite เรียบร้อย!'}`);
