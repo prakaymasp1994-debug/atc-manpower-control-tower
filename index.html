@@ -899,6 +899,41 @@ window.DBN_UTILS = {
       <!-- Row 4: Channel-Level Order vs Capacity Summary (BQ / Non-BQ / Online) -->
       <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="ocChannelCards"></section>
 
+      <!-- Row 4.5: 2 NEW ANALYTICAL CHARTS (3-Group Order vs Cap + 7-Day Order Trend vs Working HC) -->
+      <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- New Chart A: Order vs Capacity by 3 Warehouse Groups -->
+        <div class="ct-card p-5 lg:col-span-5 border-t-[3px] border-t-blue-500 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">WAREHOUSE GROUP CAPACITY</span>
+              <h2 class="text-sm font-bold text-slate-900">Order vs Capacity แยก 3 กลุ่มคลัง</h2>
+              <p class="text-xs text-slate-500">เทียบ Capacity (Lines) กับออร์เดอร์เข้าจริง และ % Load (แยก B-Quik EDI ชัดเจน)</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[10.5px] font-bold">407 · 408 · BQ</span>
+          </div>
+          <div class="h-64 flex-1"><canvas id="cOcChannelCompare"></canvas></div>
+        </div>
+
+        <!-- New Chart B: 7-Day Order Trend (PB 407 / Online 408 / B-Quik Separate) vs Actual Working HC -->
+        <div class="ct-card p-5 lg:col-span-7 border-t-[3px] border-t-teal-500 flex flex-col">
+          <div class="flex flex-wrap items-start justify-between gap-2 mb-3">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-wider text-teal-600">7-DAY ORDER TREND vs MANPOWER</span>
+              <h2 class="text-sm font-bold text-slate-900">แนวโน้มออร์เดอร์ 7 วันย้อนหลัง เทียบกำลังคนเข้างานจริง</h2>
+              <p class="text-xs text-slate-500">แท่งซ้าย = PB 3PL (407+408) · แท่งขวา = B-Quik แยก · เส้นม่วง = กำลังคนเข้างานจริง (คน)</p>
+            </div>
+            <div class="no-print flex flex-wrap items-center gap-1.5 text-xs">
+              <span id="ocTrend7dAvg" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-[10.5px] font-bold tabular">เฉลี่ย 7 วัน: -</span>
+              <select id="ocTrendMetric" onchange="renderOcTrend7dChart()" class="px-2 py-1 rounded-lg border border-teal-200 bg-white text-slate-700 text-[11px] font-bold cursor-pointer focus:outline-none focus:border-teal-500">
+                <option value="if">หน่วย: ใบ IF</option>
+                <option value="lines">หน่วย: SKU Lines</option>
+              </select>
+            </div>
+          </div>
+          <div class="h-64 flex-1"><canvas id="cOcTrend7d"></canvas></div>
+        </div>
+      </section>
+
       <!-- Row 5: SIMILAN SUPPORT HANDOFF OPERATION LOG (คลัง 407 รายพนักงาน) -->
       <section class="ct-card p-5 border-t-[3px] border-t-violet-500 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4501,7 +4536,226 @@ window.DBN_UTILS = {
       if (ocPageEl && !ocPageEl.classList.contains('hidden')) {
         renderOcMainChart(visible, unitMode);
         renderOcWaveChart();
+        renderOcChannelCompareChart();
+        renderOcTrend7dChart();
       }
+    }
+
+    function renderOcChannelCompareChart() {
+      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const recs = getOcRecordsForDate(dateKey);
+      const workingAll = recs.filter(isWorking);
+      const useActual = workingAll.length > 0;
+      const pickRate = (ocRows.find(r => r.id === 'pck')?.rate || 14) * 8;
+      const liveGroups = (ocMode === 'live' && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
+      const simMult = ocMode !== 'live' ? (OC_PRESETS[ocMode]?.chMult || { BQ: 0.94, 'Non-BQ': 0.98, Online: 0.92 }) : null;
+
+      const defs = [
+        { key: 'Non-BQ', grpKey: 'NORMAL_407_PB', label: 'คลัง 407 · Non-BQ (PB)', barColor: '#3B82F6' },
+        { key: 'Online', grpKey: 'ONLINE_408',    label: 'คลัง 408 · Online (PB)', barColor: '#14B8A6' },
+        { key: 'BQ',     grpKey: 'BQUIK_EDI',     label: 'คลัง 407 · B-Quik (แยก)', barColor: '#F59E0B' }
+      ];
+
+      const stats = defs.map(c => {
+        const activeHC = recs.filter(r => r.homeChannel === c.key).length;
+        const planHC   = recs.filter(r => isPlanBase(r) && r.homeChannel === c.key).length;
+        const deployHC = useActual ? workingAll.filter(r => r.todayChannel === c.key).length : planHC;
+        const capLines = deployHC * pickRate;
+        const grp = liveGroups ? liveGroups[c.grpKey] : null;
+        const lines = grp ? (Number(grp.skuLines) || 0) : (simMult ? Math.round(capLines * (simMult[c.key] || 0.9)) : 0);
+        const totalIf = grp ? (Number(grp.totalIf) || 0) : 0;
+        const loadPct = capLines > 0 ? +((lines / capLines) * 100).toFixed(1) : (lines > 0 ? 200 : 0);
+        const gapPpl = pickRate > 0 ? +((deployHC - (lines / pickRate)).toFixed(1)) : 0;
+        return { ...c, activeHC, deployHC, capLines, lines, totalIf, loadPct, gapPpl };
+      });
+
+      makeDashChart('cOcChannelCompare', {
+        type: 'bar',
+        data: {
+          labels: stats.map(s => s.label),
+          datasets: [
+            { label: 'Capacity ปกติ 8 ชม. (Lines)', data: stats.map(s => s.capLines), backgroundColor: '#CBD5E1', borderRadius: 6, yAxisID: 'y' },
+            {
+              label: 'ออร์เดอร์เข้าจริง (SKU Lines)',
+              data: stats.map(s => s.lines),
+              backgroundColor: stats.map(s => s.key === 'BQ' ? '#F59E0B' : (s.loadPct > 105 ? '#F43F5E' : s.barColor)),
+              borderRadius: 6,
+              yAxisID: 'y'
+            },
+            {
+              label: '% Workload (Order ÷ Cap)',
+              data: stats.map(s => Math.min(250, s.loadPct)),
+              type: 'line',
+              borderColor: '#EA580C',
+              backgroundColor: '#FFFFFF',
+              borderWidth: 2.5,
+              pointRadius: 5,
+              pointBorderColor: '#EA580C',
+              pointBorderWidth: 2,
+              tension: 0.25,
+              yAxisID: 'y1'
+            }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 11 } } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0]?.dataIndex;
+                  if (idx === undefined || !stats[idx]) return '';
+                  const s = stats[idx];
+                  const ifTxt = s.totalIf ? ` · ${s.totalIf.toLocaleString()} ใบ IF` : '';
+                  return [
+                    `กำลังคน: ${s.deployHC} / ${s.activeHC} Active${ifTxt}`,
+                    `% Load จริง: ${s.loadPct.toFixed(1)}% (ส่วนต่าง ${s.gapPpl >= 0 ? '+' : ''}${s.gapPpl} คน)`
+                  ];
+                }
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { family: 'Noto Sans Thai', weight: '700', size: 10.5 } } },
+            y: { beginAtZero: true, grid: { color: '#EEF2FF' }, title: { display: true, text: 'SKU Lines', font: { family: 'Noto Sans Thai', size: 10.5 } } },
+            y1: { position: 'right', beginAtZero: true, suggestedMax: 140, grid: { display: false }, ticks: { callback: v => v + '%', color: '#EA580C' }, title: { display: true, text: '% Load', color: '#EA580C', font: { family: 'Noto Sans Thai', size: 10.5 } } }
+          }
+        }
+      });
+    }
+
+    function renderOcTrend7dChart() {
+      const dateKey = document.getElementById('ocDate')?.value || todayISO();
+      const metric = document.getElementById('ocTrendMetric')?.value || 'if';
+      const thDays = ['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+      const store = getStore();
+      let gsHist = {};
+      try { gsHist = JSON.parse(localStorage.getItem(GS_HISTORY_CACHE_KEY) || '{}'); } catch (e) {}
+
+      // ใช้ข้อมูล 7 วันจริงจาก Google Sheet (Order_Trend_7D + Order_IF_List) ถ้ายังไม่มีสร้างกรอบ 7 วันเปล่า
+      let rows7 = (ocLiveOrderData && Array.isArray(ocLiveOrderData.trend7d) && ocLiveOrderData.trend7d.length)
+        ? ocLiveOrderData.trend7d
+        : null;
+
+      if (!rows7) {
+        rows7 = [];
+        for (let off = 6; off >= 0; off--) {
+          const iso = addDaysISO(dateKey, -off);
+          const isCur = (iso === dateKey);
+          const lg = (isCur && ocLiveOrderData && ocLiveOrderData.hasData && ocLiveOrderData.groups) ? ocLiveOrderData.groups : null;
+          rows7.push({
+            date: iso,
+            pb407If: lg ? (lg.NORMAL_407_PB?.totalIf || 0) : 0,
+            online408If: lg ? (lg.ONLINE_408?.totalIf || 0) : 0,
+            bqIf: lg ? (lg.BQUIK_EDI?.totalIf || 0) : 0,
+            pb407Lines: lg ? (lg.NORMAL_407_PB?.skuLines || 0) : 0,
+            online408Lines: lg ? (lg.ONLINE_408?.skuLines || 0) : 0,
+            bqLines: lg ? (lg.BQUIK_EDI?.skuLines || 0) : 0,
+            workingHC: null
+          });
+        }
+      }
+
+      const labels = [], pb407Arr = [], on408Arr = [], bqArr = [], hcArr = [];
+      let pbSum = 0, bqSum = 0, activeDays = 0;
+
+      rows7.forEach(item => {
+        const p = String(item.date || '').split('-').map(Number);
+        const dt = (p.length === 3) ? new Date(p[0], p[1] - 1, p[2]) : new Date();
+        labels.push(item.date === todayISO() ? 'วันนี้' : `${thDays[dt.getDay()]} ${dt.getDate()}/${dt.getMonth() + 1}`);
+
+        const v407 = metric === 'lines' ? (Number(item.pb407Lines) || 0) : (Number(item.pb407If) || 0);
+        const v408 = metric === 'lines' ? (Number(item.online408Lines) || 0) : (Number(item.online408If) || 0);
+        const vBq  = metric === 'lines' ? (Number(item.bqLines) || 0) : (Number(item.bqIf) || 0);
+
+        pb407Arr.push(v407);
+        on408Arr.push(v408);
+        bqArr.push(vBq);
+        if (v407 + v408 + vBq > 0) {
+          pbSum += (v407 + v408);
+          bqSum += vBq;
+          activeDays++;
+        }
+
+        // กำลังคนเข้างานจริง: localStorage (ล่าสุดในเครื่อง) -> Daily_Tracking จาก G-Sheet -> gsHist -> null
+        let hc = null;
+        if (publishedEntry && publishedEntry.date === item.date && Array.isArray(publishedEntry.records)) {
+          const w = publishedEntry.records.filter(isWorking).length;
+          if (w > 0 || publishedEntry.records.some(r => Boolean(r.attendance))) hc = w;
+        }
+        if (hc === null && store[item.date] && Array.isArray(store[item.date].records)) {
+          const w = store[item.date].records.filter(isWorking).length;
+          if (w > 0 || store[item.date].records.some(r => Boolean(r.attendance))) hc = w;
+        }
+        if (hc === null && item.workingHC !== null && item.workingHC !== undefined) {
+          hc = Number(item.workingHC);
+        }
+        if (hc === null && gsHist[item.date] && Number(gsHist[item.date].working) > 0) {
+          hc = Number(gsHist[item.date].working);
+        }
+        hcArr.push(hc);
+      });
+
+      const unitLbl = metric === 'lines' ? 'Lines' : 'IF';
+      const avgEl = document.getElementById('ocTrend7dAvg');
+      if (avgEl) {
+        avgEl.textContent = activeDays
+          ? `เฉลี่ย ${activeDays} วัน PB: ${Math.round(pbSum / activeDays).toLocaleString()} ${unitLbl}/วัน · B-Quik: ${Math.round(bqSum / activeDays).toLocaleString()}`
+          : 'ยังไม่มีข้อมูลย้อนหลัง 7 วัน (กดดึง NetSuite ล่าสุด)';
+      }
+
+      makeDashChart('cOcTrend7d', {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            { label: `คลัง 407 ปกติ PB (${unitLbl})`, data: pb407Arr, backgroundColor: '#3B82F6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 2 },
+            { label: `คลัง 408 Online PB (${unitLbl})`, data: on408Arr, backgroundColor: '#14B8A6', borderRadius: 4, stack: 'pb', yAxisID: 'y', order: 2 },
+            { label: `B-Quik EDI แยก (${unitLbl})`, data: bqArr, backgroundColor: 'rgba(245, 158, 11, 0.72)', borderColor: '#D97706', borderWidth: 1, borderRadius: 4, stack: 'bq', yAxisID: 'y', order: 2 },
+            {
+              label: 'กำลังคนเข้างานจริง (คน)',
+              data: hcArr,
+              type: 'line',
+              borderColor: '#7C3AED',
+              backgroundColor: '#FFFFFF',
+              borderWidth: 3,
+              pointRadius: 5,
+              pointBorderColor: '#7C3AED',
+              pointBorderWidth: 2.5,
+              spanGaps: true,
+              tension: 0.3,
+              yAxisID: 'y1',
+              order: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, font: { family: 'Noto Sans Thai', size: 11 } } },
+            tooltip: {
+              callbacks: {
+                afterBody: (items) => {
+                  const idx = items[0]?.dataIndex;
+                  if (idx === undefined) return '';
+                  const pbTot = (pb407Arr[idx] || 0) + (on408Arr[idx] || 0);
+                  const hcVal = hcArr[idx];
+                  const ratio = (hcVal && hcVal > 0 && pbTot > 0) ? ` · เฉลี่ย ${(pbTot / hcVal).toFixed(1)} ${unitLbl}/คน` : '';
+                  return `รวม PB 3PL (407+408): ${pbTot.toLocaleString()} ${unitLbl}${ratio}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: { stacked: true, grid: { display: false }, ticks: { font: { family: 'Noto Sans Thai', weight: '600', size: 10.5 } } },
+            y: { stacked: true, beginAtZero: true, grid: { color: '#E6F4F0' }, title: { display: true, text: `ปริมาณออร์เดอร์ (${unitLbl})`, font: { family: 'Noto Sans Thai', size: 10.5 } } },
+            y1: { position: 'right', beginAtZero: true, suggestedMax: 90, grid: { display: false }, ticks: { color: '#7C3AED' }, title: { display: true, text: 'กำลังคนจริง (คน)', color: '#7C3AED', font: { family: 'Noto Sans Thai', size: 10.5 } } }
+          }
+        }
+      });
     }
 
     function renderOcMainChart(visible, unitMode) {
