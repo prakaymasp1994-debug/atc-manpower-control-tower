@@ -321,6 +321,33 @@ window.DBN_UTILS = {
     }
     .sub-tab-btn.active { background: #FFFFFF; color: #1E3A8A; font-weight: 700; box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08); }
 
+    /* Custom DD/MM/YYYY Date Picker Wrapper (always shows วัน/เดือน/ปี regardless of browser locale) */
+    .dmy-date-box {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      cursor: pointer;
+    }
+    .dmy-native-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      z-index: 2;
+    }
+    .dmy-native-input::-webkit-calendar-picker-indicator {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
     /* Subtle clean scrollbar */
     ::-webkit-scrollbar { width: 7px; height: 7px; }
     ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
@@ -344,18 +371,18 @@ window.DBN_UTILS = {
     <div class="max-w-[1460px] mx-auto px-4 py-2 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2">
 
       <!-- Left: Vibrant Brand Identity -->
-      <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0 overflow-hidden">
         <div class="w-9 h-9 shrink-0 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-600 text-white flex items-center justify-center font-bold text-xs shadow-md shadow-indigo-500/25">
           DBN
         </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h1 class="text-[14.5px] font-bold bg-gradient-to-r from-slate-900 to-indigo-900 bg-clip-text text-transparent tracking-tight whitespace-nowrap">Manpower Management</h1>
-            <span class="hidden 2xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-emerald-50 to-teal-50 text-teal-700 border border-teal-200/90 whitespace-nowrap">
+        <div class="min-w-0 overflow-hidden">
+          <div class="flex items-center gap-2 min-w-0">
+            <h1 class="text-[14.5px] font-bold bg-gradient-to-r from-slate-900 to-indigo-900 bg-clip-text text-transparent tracking-tight truncate">Manpower Management</h1>
+            <span class="hidden 2xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-gradient-to-r from-emerald-50 to-teal-50 text-teal-700 border border-teal-200/90 whitespace-nowrap shrink-0">
               <span class="pulse-dot !w-1.5 !h-1.5"></span> AutoCorp × PB · DBN DC
             </span>
           </div>
-          <p id="headerSavedHint" class="text-[11px] text-slate-500 truncate max-w-[260px] xl:max-w-[340px]">Auto-Sync กับหน้า Dashboard อัตโนมัติเมื่อกดบันทึก</p>
+          <p id="headerSavedHint" class="text-[11px] text-slate-500 truncate max-w-[240px] xl:max-w-[320px]">Auto-Sync กับหน้า Dashboard อัตโนมัติเมื่อกดบันทึก</p>
         </div>
       </div>
 
@@ -380,19 +407,26 @@ window.DBN_UTILS = {
 
       <!-- Right: Essential Actions ONLY (Single Compact Aligned Row) -->
       <div class="no-print shrink-0 flex items-center gap-1.5 text-xs">
-        <!-- Single Date Picker Pill (Daily Tracking Only) -->
-        <div id="trackingDateWrap" class="flex items-center gap-1 bg-sky-50/80 border border-sky-200/90 rounded-xl px-2.5 py-1.5">
-          <span class="text-sky-600">📅</span>
-          <input id="appDate" type="date" onchange="onDateChange()" class="bg-transparent text-sky-950 font-bold focus:outline-none cursor-pointer" />
+        <!-- Single Date Picker Pill (Daily Tracking Only — วัน/เดือน/ปี) -->
+        <div id="trackingDateWrap" class="dmy-date-box gap-1.5 bg-sky-50/80 hover:bg-sky-100/80 border border-sky-200/90 rounded-xl px-2.5 py-1.5 transition" title="คลิกเลือกวันที่ (วัน/เดือน/ปี)">
+          <span class="text-sky-600 pointer-events-none">📅</span>
+          <span id="appDateDisp" class="text-sky-950 font-bold tabular text-xs select-none pointer-events-none min-w-[74px] text-center">วว/ดด/ปปปป</span>
+          <input id="appDate" type="date" onchange="syncDmyDisplay('appDate'); onDateChange()" onclick="if(/Firefox/i.test(navigator.userAgent)){try{this.showPicker();}catch(e){}}" class="dmy-native-input" />
         </div>
 
-        <!-- Order vs Cap-only Header Actions: Date-Range Picker (From -> To) + Presets + NetSuite Sync Now + Print -->
+        <!-- Order vs Cap-only Header Actions: Date-Range Picker (วัน/เดือน/ปี) + Presets + NetSuite Sync Now + Print -->
         <div id="headerActions-ordercap" class="hidden flex items-center gap-1.5">
           <div class="flex items-center gap-1 bg-teal-50/90 border border-teal-200/90 rounded-xl px-2 py-1">
-            <span class="text-teal-600 text-xs" title="เลือกช่วงวันที่ดูข้อมูล Order vs Cap">📅</span>
-            <input id="ocStartDate" type="date" onchange="onOcDateRangeChange('start')" title="จากวันที่" class="bg-transparent text-teal-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <span class="text-teal-600 text-xs" title="เลือกช่วงวันที่ดูข้อมูล Order vs Cap (วัน/เดือน/ปี)">📅</span>
+            <div class="dmy-date-box px-1.5 py-0.5 rounded-lg hover:bg-teal-100/80 transition" title="จากวันที่ (วัน/เดือน/ปี)">
+              <span id="ocStartDateDisp" class="text-teal-950 font-bold tabular text-[11.5px] select-none pointer-events-none">วว/ดด/ปปปป</span>
+              <input id="ocStartDate" type="date" onchange="syncDmyDisplay('ocStartDate'); onOcDateRangeChange('start')" onclick="if(/Firefox/i.test(navigator.userAgent)){try{this.showPicker();}catch(e){}}" class="dmy-native-input" />
+            </div>
             <span class="text-teal-400 font-bold text-xs">→</span>
-            <input id="ocEndDate" type="date" onchange="onOcDateRangeChange('end')" title="ถึงวันที่" class="bg-transparent text-teal-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <div class="dmy-date-box px-1.5 py-0.5 rounded-lg hover:bg-teal-100/80 transition" title="ถึงวันที่ (วัน/เดือน/ปี)">
+              <span id="ocEndDateDisp" class="text-teal-950 font-bold tabular text-[11.5px] select-none pointer-events-none">วว/ดด/ปปปป</span>
+              <input id="ocEndDate" type="date" onchange="syncDmyDisplay('ocEndDate'); onOcDateRangeChange('end')" onclick="if(/Firefox/i.test(navigator.userAgent)){try{this.showPicker();}catch(e){}}" class="dmy-native-input" />
+            </div>
             <span class="h-4 w-px bg-teal-200 mx-0.5 hidden xl:inline-block"></span>
             <div class="hidden xl:flex items-center gap-0.5">
               <button type="button" onclick="setOcPreset('today')" data-oc-preset="today" class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-teal-600 text-white transition whitespace-nowrap">วันนี้</button>
@@ -409,13 +443,19 @@ window.DBN_UTILS = {
           </button>
         </div>
 
-        <!-- Dashboard-only Header Actions: Date-Range Selector (From -> To) & Print Only — No Export on Dashboard -->
+        <!-- Dashboard-only Header Actions: Date-Range Selector (วัน/เดือน/ปี) & Print Only — No Export on Dashboard -->
         <div id="headerActions-dashboard" class="hidden flex items-center gap-1.5">
           <div class="flex items-center gap-1 bg-sky-50/90 border border-sky-200/90 rounded-xl px-2 py-1">
-            <span class="text-sky-600 text-xs" title="เลือกช่วงวันที่ดูข้อมูล Dashboard">📅</span>
-            <input id="dashStartDate" type="date" onchange="onDashDateRangeChange('start')" title="จากวันที่" class="bg-transparent text-sky-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <span class="text-sky-600 text-xs" title="เลือกช่วงวันที่ดูข้อมูล Dashboard (วัน/เดือน/ปี)">📅</span>
+            <div class="dmy-date-box px-1.5 py-0.5 rounded-lg hover:bg-sky-100/80 transition" title="จากวันที่ (วัน/เดือน/ปี)">
+              <span id="dashStartDateDisp" class="text-sky-950 font-bold tabular text-[11.5px] select-none pointer-events-none">วว/ดด/ปปปป</span>
+              <input id="dashStartDate" type="date" onchange="syncDmyDisplay('dashStartDate'); onDashDateRangeChange('start')" onclick="if(/Firefox/i.test(navigator.userAgent)){try{this.showPicker();}catch(e){}}" class="dmy-native-input" />
+            </div>
             <span class="text-sky-400 font-bold text-xs">→</span>
-            <input id="dashEndDate" type="date" onchange="onDashDateRangeChange('end')" title="ถึงวันที่" class="bg-transparent text-sky-950 font-bold text-[11.5px] focus:outline-none cursor-pointer w-[112px]" />
+            <div class="dmy-date-box px-1.5 py-0.5 rounded-lg hover:bg-sky-100/80 transition" title="ถึงวันที่ (วัน/เดือน/ปี)">
+              <span id="dashEndDateDisp" class="text-sky-950 font-bold tabular text-[11.5px] select-none pointer-events-none">วว/ดด/ปปปป</span>
+              <input id="dashEndDate" type="date" onchange="syncDmyDisplay('dashEndDate'); onDashDateRangeChange('end')" onclick="if(/Firefox/i.test(navigator.userAgent)){try{this.showPicker();}catch(e){}}" class="dmy-native-input" />
+            </div>
             <span class="h-4 w-px bg-sky-200 mx-0.5 hidden lg:inline-block"></span>
             <div class="hidden lg:flex items-center gap-0.5">
               <button type="button" onclick="setDashPreset('today')" data-dash-preset="today" class="px-2 py-0.5 rounded-lg text-[10.5px] font-bold bg-blue-600 text-white transition whitespace-nowrap">วันนี้</button>
@@ -1437,15 +1477,23 @@ window.DBN_UTILS = {
           </div>
         </div>
 
-        <!-- From / To Date Pickers -->
+        <!-- From / To Date Pickers (วัน/เดือน/ปี) -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div class="p-3 rounded-xl bg-sky-50/60 border border-sky-200/80">
             <label class="block text-[11px] font-bold text-sky-900 mb-1">ตั้งแต่วันที่ (จาก)</label>
-            <input id="expStartDate" type="date" onchange="updateExportRangePreview()" class="w-full px-3 py-2 rounded-lg border border-sky-200 bg-white text-slate-800 font-bold focus:outline-none focus:border-blue-500 cursor-pointer" />
+            <div class="dmy-date-box w-full justify-between px-3 py-2 rounded-lg border border-sky-200 bg-white hover:border-blue-400 transition">
+              <span id="expStartDateDisp" class="text-slate-800 font-bold tabular select-none pointer-events-none">วว/ดด/ปปปป</span>
+              <span class="text-sky-600 pointer-events-none">📅</span>
+              <input id="expStartDate" type="date" onchange="syncDmyDisplay('expStartDate'); updateExportRangePreview()" onclick="if(/Firefox/i.test(navigator.userAgent)){try{this.showPicker();}catch(e){}}" class="dmy-native-input" />
+            </div>
           </div>
           <div class="p-3 rounded-xl bg-indigo-50/60 border border-indigo-200/80">
             <label class="block text-[11px] font-bold text-indigo-900 mb-1">ถึงวันที่ (ถึง)</label>
-            <input id="expEndDate" type="date" onchange="updateExportRangePreview()" class="w-full px-3 py-2 rounded-lg border border-indigo-200 bg-white text-slate-800 font-bold focus:outline-none focus:border-blue-500 cursor-pointer" />
+            <div class="dmy-date-box w-full justify-between px-3 py-2 rounded-lg border border-indigo-200 bg-white hover:border-indigo-400 transition">
+              <span id="expEndDateDisp" class="text-slate-800 font-bold tabular select-none pointer-events-none">วว/ดด/ปปปป</span>
+              <span class="text-indigo-600 pointer-events-none">📅</span>
+              <input id="expEndDate" type="date" onchange="syncDmyDisplay('expEndDate'); updateExportRangePreview()" onclick="if(/Firefox/i.test(navigator.userAgent)){try{this.showPicker();}catch(e){}}" class="dmy-native-input" />
+            </div>
           </div>
         </div>
 
@@ -1777,6 +1825,27 @@ window.DBN_UTILS = {
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
     }
 
+    // แปลงวันที่ ISO (YYYY-MM-DD หรือ YYYY-MM-DD HH:MM) เป็น วัน/เดือน/ปี (DD/MM/YYYY)
+    function fmtDMY(val) {
+      const s = String(val || '').trim();
+      if (!s) return '-';
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/);
+      if (!m) return s;
+      return `${m[3]}/${m[2]}/${m[1]}${m[4] || ''}`;
+    }
+
+    function syncDmyDisplay(id) {
+      const inp = document.getElementById(id);
+      const disp = document.getElementById(id + 'Disp');
+      if (inp && disp) {
+        disp.textContent = inp.value ? fmtDMY(inp.value) : 'วว/ดด/ปปปป';
+      }
+    }
+
+    function syncAllDmyDisplays() {
+      ['appDate', 'ocStartDate', 'ocEndDate', 'dashStartDate', 'dashEndDate', 'expStartDate', 'expEndDate'].forEach(syncDmyDisplay);
+    }
+
     // =========================================================================
     // NAVIGATION & THEME
     // =========================================================================
@@ -1801,6 +1870,7 @@ window.DBN_UTILS = {
         const cur = document.getElementById('appDate').value || todayISO();
         if (sEl && !sEl.value) sEl.value = cur;
         if (eEl && !eEl.value) eEl.value = sEl ? sEl.value : cur;
+        syncAllDmyDisplays();
         updateDashPresetButtons();
         setTimeout(() => renderDashboard(), 20);
       } else if (page === 'ordercap') {
@@ -1809,6 +1879,7 @@ window.DBN_UTILS = {
         const cur = document.getElementById('appDate').value || todayISO();
         if (ocS && !ocS.value) ocS.value = cur;
         if (ocE && !ocE.value) ocE.value = ocS ? ocS.value : cur;
+        syncAllDmyDisplays();
         updateOcPresetButtons();
         if (!ocManualHcOverride) syncOcHeadcountFromTracking(false);
         setTimeout(() => {
@@ -1818,6 +1889,7 @@ window.DBN_UTILS = {
           }
         }, 20);
       } else {
+        syncAllDmyDisplays();
         renderTrackingAll();
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1927,7 +1999,7 @@ window.DBN_UTILS = {
         publishedEntry = { ...store[dateKey], records: refreshedRecs };
         draftRecords = JSON.parse(JSON.stringify(refreshedRecs));
         verifiedInfo = store[dateKey].verified || null;
-        const msg = `✓ บันทึกล่าสุด ${dateKey} เวลา ${store[dateKey].savedAt} (อัปเดตบน Dashboard แล้ว)`;
+        const msg = `✓ บันทึกล่าสุด ${fmtDMY(dateKey)} เวลา ${store[dateKey].savedAt} (อัปเดตบน Dashboard แล้ว)`;
         document.getElementById('lastSavedLabel').textContent = msg;
         document.getElementById('headerSavedHint').textContent = msg;
       } else {
@@ -1936,8 +2008,8 @@ window.DBN_UTILS = {
         draftRecords = seeded;
         verifiedInfo = null;
         publishedEntry = { date: dateKey, savedAt: now + ' (รอกรอกข้อมูล)', verified: null, records: JSON.parse(JSON.stringify(seeded)) };
-        document.getElementById('lastSavedLabel').textContent = `ยังไม่กรอกสถานะเข้างานวันที่ ${dateKey} — เลือกสถานะแล้วกด "💾 บันทึก" เพื่ออัปเดตขึ้น Dashboard`;
-        document.getElementById('headerSavedHint').textContent = `ข้อมูลวันที่ ${dateKey} · Auto-Sync กับ Dashboard เมื่อกดบันทึก`;
+        document.getElementById('lastSavedLabel').textContent = `ยังไม่กรอกสถานะเข้างานวันที่ ${fmtDMY(dateKey)} — เลือกสถานะแล้วกด "💾 บันทึก" เพื่ออัปเดตขึ้น Dashboard`;
+        document.getElementById('headerSavedHint').textContent = `ข้อมูลวันที่ ${fmtDMY(dateKey)} · Auto-Sync กับ Dashboard เมื่อกดบันทึก`;
       }
 
       // ซิงก์ช่วงวันที่เริ่มต้นของหน้า Dashboard และ Order vs Cap ให้ตรงกับวันที่ HR เลือกใน Daily Tracking
@@ -1949,6 +2021,7 @@ window.DBN_UTILS = {
       if (deEl) deEl.value = dateKey;
       if (ocS) ocS.value = dateKey;
       if (ocE) ocE.value = dateKey;
+      syncAllDmyDisplays();
       dashPresetMode = (dateKey === todayISO()) ? 'today' : 'custom';
       ocPresetMode = (dateKey === todayISO()) ? 'today' : 'custom';
       updateDashPresetButtons();
@@ -1988,9 +2061,9 @@ window.DBN_UTILS = {
 
       setDirty(false);
       updateWorkflowBadge();
-      const msg = `✓ บันทึกสำเร็จ (${dateKey} เวลา ${now}) — ส่งขึ้น Dashboard อัตโนมัติแล้ว`;
+      const msg = `✓ บันทึกสำเร็จ (${fmtDMY(dateKey)} เวลา ${now}) — ส่งขึ้น Dashboard อัตโนมัติแล้ว`;
       document.getElementById('lastSavedLabel').textContent = msg;
-      document.getElementById('headerSavedHint').textContent = `✓ บันทึกล่าสุด ${dateKey} เวลา ${now}`;
+      document.getElementById('headerSavedHint').textContent = `✓ บันทึกล่าสุด ${fmtDMY(dateKey)} เวลา ${now}`;
       renderDashboard();
       if (!ocManualHcOverride) syncOcHeadcountFromTracking(false);
       if (activeMainPage === 'ordercap') renderOrderCapAll();
@@ -1999,7 +2072,7 @@ window.DBN_UTILS = {
       if (gsConfig.url && gsConfig.autoPushSave) {
         pushDailyToGSheet(entry, false);
       } else {
-        showToast(`💾 บันทึกวันที่ ${dateKey} สำเร็จ! อัปเดตข้อมูลขึ้นหน้า Dashboard โดยอัตโนมัติแล้ว`);
+        showToast(`💾 บันทึกวันที่ ${fmtDMY(dateKey)} สำเร็จ! อัปเดตข้อมูลขึ้นหน้า Dashboard โดยอัตโนมัติแล้ว`);
       }
     }
 
@@ -2699,6 +2772,7 @@ window.DBN_UTILS = {
       }
       sEl.value = start;
       eEl.value = end;
+      syncAllDmyDisplays();
       if (source !== 'preset') {
         dashPresetMode = (start === end && start === todayISO()) ? 'today' : 'custom';
       }
@@ -2920,28 +2994,28 @@ window.DBN_UTILS = {
       const subPT = structList.filter(r => affLabel(r) !== 'PB' && !isPlanBase(r)).length;
       const pct = planBase ? (working.length / planBase) * 100 : 0;
 
-      // Live Badge (แสดงวันที่เดียว หรือ ช่วงวันที่ + จำนวนวันที่พบข้อมูล)
+      // Live Badge (แสดงวันที่เดียว หรือ ช่วงวันที่ + จำนวนวันที่พบข้อมูล — รูปแบบ วัน/เดือน/ปี)
       const badgeEl = document.getElementById('dashLiveBadge');
       if (badgeEl) {
         if (dashRangeFetching) {
           badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-sky-500 to-indigo-500 text-white font-bold shadow-sm whitespace-nowrap animate-pulse';
-          badgeEl.textContent = `⏳ กำลังดึงข้อมูลช่วง ${startDate} → ${endDate} จาก G-Sheet...`;
+          badgeEl.textContent = `⏳ กำลังดึงข้อมูลช่วง ${fmtDMY(startDate)} → ${fmtDMY(endDate)} จาก G-Sheet...`;
         } else if (isMultiDay) {
           if (dayCount > 0) {
             badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-bold shadow-sm whitespace-nowrap';
-            badgeEl.textContent = `● ช่วง ${startDate} → ${endDate} (ข้อมูล ${dayCount} วัน)`;
+            badgeEl.textContent = `● ช่วง ${fmtDMY(startDate)} → ${fmtDMY(endDate)} (ข้อมูล ${dayCount} วัน)`;
           } else {
             badgeEl.className = 'px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-sm whitespace-nowrap';
-            badgeEl.textContent = `⚠ ไม่พบข้อมูลที่บันทึกช่วง ${startDate} → ${endDate}`;
+            badgeEl.textContent = `⚠ ไม่พบข้อมูลที่บันทึกช่วง ${fmtDMY(startDate)} → ${fmtDMY(endDate)}`;
           }
         } else {
           if (isSaved && singleEntry) {
             const verStr = singleEntry.verified ? ` • ✓ ${singleEntry.verified.by.split(' ')[0]}` : '';
             badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold shadow-sm whitespace-nowrap';
-            badgeEl.textContent = `● ข้อมูลวันที่ ${startDate} (บันทึก ${singleEntry.savedAt}${verStr})`;
+            badgeEl.textContent = `● ข้อมูลวันที่ ${fmtDMY(startDate)} (บันทึก ${singleEntry.savedAt}${verStr})`;
           } else {
             badgeEl.className = 'px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-sm whitespace-nowrap';
-            badgeEl.textContent = `● วันที่ ${startDate} (ยังไม่ได้บันทึกข้อมูล)`;
+            badgeEl.textContent = `● วันที่ ${fmtDMY(startDate)} (ยังไม่ได้บันทึกข้อมูล)`;
           }
         }
       }
@@ -3531,6 +3605,7 @@ window.DBN_UTILS = {
         startEl.value = curDate;
         endEl.value = curDate;
       }
+      syncAllDmyDisplays();
       document.getElementById('exportRangeModal').classList.remove('hidden');
       updateExportRangePreview();
     }
@@ -3555,6 +3630,7 @@ window.DBN_UTILS = {
       }
       document.getElementById('expStartDate').value = start;
       document.getElementById('expEndDate').value = end;
+      syncAllDmyDisplays();
       updateExportRangePreview();
     }
 
@@ -3660,7 +3736,7 @@ window.DBN_UTILS = {
         return;
       }
       if (start > end) {
-        previewEl.innerHTML = `<div class="text-rose-600 font-bold">✕ วันที่เริ่มต้น (${start}) ต้องไม่มากกว่าวันที่สิ้นสุด (${end})</div>`;
+        previewEl.innerHTML = `<div class="text-rose-600 font-bold">✕ วันที่เริ่มต้น (${fmtDMY(start)}) ต้องไม่มากกว่าวันที่สิ้นสุด (${fmtDMY(end)})</div>`;
         btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed');
         return;
       }
@@ -3668,7 +3744,7 @@ window.DBN_UTILS = {
       const { matchedDates, rows, map } = buildRangeExportRows(start, end, reportType, ch);
       if (!matchedDates.length || !rows.length) {
         previewEl.innerHTML = `
-          <div class="text-amber-800 font-semibold">ไม่พบข้อมูลที่บันทึกไว้ในช่วง <b>${start}</b> ถึง <b>${end}</b></div>
+          <div class="text-amber-800 font-semibold">ไม่พบข้อมูลที่บันทึกไว้ในช่วง <b>${fmtDMY(start)}</b> ถึง <b>${fmtDMY(end)}</b></div>
           <div class="text-[11px] text-slate-500">เลือกช่วงวันที่มีการกด "💾 บันทึก" ไว้ หรือกดปุ่ม <b>ทุกวันที่บันทึกไว้</b> ด้านบน</div>
         `;
         btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed');
@@ -3678,13 +3754,13 @@ window.DBN_UTILS = {
       btn.disabled = false; btn.classList.remove('opacity-50', 'cursor-not-allowed');
       const datePills = matchedDates.map(d => {
         const unsaved = !map[d].isSaved;
-        return `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold ${unsaved ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-blue-100 text-blue-800'}">${d}${unsaved ? '*' : ''}</span>`;
+        return `<span class="px-2 py-0.5 rounded-full text-[10.5px] font-bold ${unsaved ? 'bg-amber-100 text-amber-800 border border-amber-200' : 'bg-blue-100 text-blue-800'}">${fmtDMY(d)}${unsaved ? '*' : ''}</span>`;
       }).join('');
 
       previewEl.innerHTML = `
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="font-bold text-emerald-700">✓ พร้อม Export: พบข้อมูล ${matchedDates.length} วัน (${rows.length.toLocaleString()} แถว)</span>
-          <span class="text-[11px] text-slate-500">${start} → ${end}</span>
+          <span class="text-[11px] text-slate-500">${fmtDMY(start)} → ${fmtDMY(end)}</span>
         </div>
         <div class="flex flex-wrap gap-1 pt-0.5">${datePills}</div>
         ${matchedDates.some(d => !map[d].isSaved) ? `<div class="text-[10.5px] text-amber-700">* วันที่ติดเครื่องหมาย * คือข้อมูลหน้าจอปัจจุบัน (ยังไม่ได้กด 💾 บันทึก)</div>` : ''}
@@ -4064,12 +4140,12 @@ window.DBN_UTILS = {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
         } catch (e) {}
 
-        const cloudMsg = `☁️ บันทึกลง Google Sheet (Daily_Tracking) วันที่ ${entry.date} สำเร็จ (${json.savedCount || entry.records.length} คน · เวลา ${json.savedAt || ''})`;
+        const cloudMsg = `☁️ บันทึกลง Google Sheet (Daily_Tracking) วันที่ ${fmtDMY(entry.date)} สำเร็จ (${json.savedCount || entry.records.length} คน · เวลา ${json.savedAt || ''})`;
         document.getElementById('lastSavedLabel').textContent = cloudMsg;
-        document.getElementById('headerSavedHint').textContent = `☁️ บันทึก G-Sheet ล่าสุด ${entry.date} เวลา ${json.savedAt || ''}`;
+        document.getElementById('headerSavedHint').textContent = `☁️ บันทึก G-Sheet ล่าสุด ${fmtDMY(entry.date)} เวลา ${json.savedAt || ''}`;
         appendGSLog(`✓ ${cloudMsg}`);
         renderDashboard();
-        showToast(`☁️ บันทึกวันที่ ${entry.date} ลง Google Sheet และอัปเดต Dashboard เรียบร้อย!`);
+        showToast(`☁️ บันทึกวันที่ ${fmtDMY(entry.date)} ลง Google Sheet และอัปเดต Dashboard เรียบร้อย!`);
       } catch (err) {
         appendGSLog(`✕ ส่งขึ้น G-Sheet ไม่สำเร็จ: ${err.message} (ข้อมูลยังถูกบันทึกไว้ในเครื่องเรียบร้อย)`, true);
         showToast(`💾 บันทึกในเครื่องแล้ว แต่ส่งขึ้น G-Sheet ไม่สำเร็จ: ${err.message}`);
@@ -4208,7 +4284,7 @@ window.DBN_UTILS = {
         const p = String(iso || '').split('-').map(Number);
         return p.length === 3 ? `${p[2]} ${thM[p[1] - 1]}` : iso;
       };
-      const label = isRange ? `${fmtTH(start)} – ${fmtTH(end)} (${calDays} วัน)` : start;
+      const label = isRange ? `${fmtDMY(start)} – ${fmtDMY(end)} (${calDays} วัน)` : fmtDMY(start);
       return { start, end, isRange, calDays, label, shortStart: fmtTH(start), shortEnd: fmtTH(end) };
     }
 
@@ -4249,6 +4325,7 @@ window.DBN_UTILS = {
       const eEl = document.getElementById('ocEndDate');
       if (sEl) sEl.value = start;
       if (eEl) eEl.value = end;
+      syncAllDmyDisplays();
       ocPresetMode = preset;
       updateOcPresetButtons();
       onOcDateChange();
@@ -4261,6 +4338,7 @@ window.DBN_UTILS = {
         if (which === 'start') eEl.value = sEl.value;
         else sEl.value = eEl.value;
       }
+      syncAllDmyDisplays();
       ocPresetMode = (sEl?.value === todayISO() && eEl?.value === todayISO()) ? 'today' : 'custom';
       updateOcPresetButtons();
       onOcDateChange();
@@ -4677,7 +4755,7 @@ window.DBN_UTILS = {
           badgeEl.textContent = `🧪 ${OC_PRESETS[ocMode]?.label || 'โหมดจำลอง'}${rng.isRange ? ` (${dayMult} วัน)` : ''}`;
         } else if (ocLiveOrderData && ocLiveOrderData.hasData) {
           badgeEl.className = 'px-3 py-1 rounded-full bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-bold shadow-xs whitespace-nowrap';
-          badgeEl.textContent = `🟢 ${ocLiveOrderData.source || 'NetSuite'} (${ocLiveOrderData.lastSyncedAt || rng.end})`;
+          badgeEl.textContent = `🟢 ${ocLiveOrderData.source || 'NetSuite'} (${fmtDMY(ocLiveOrderData.lastSyncedAt || rng.end)})`;
         } else if (gsConfig.url) {
           badgeEl.className = 'px-3 py-1 rounded-full bg-amber-500 text-white font-bold shadow-xs whitespace-nowrap';
           badgeEl.textContent = `⚠ ยังไม่พบรายการ IF ช่วง ${rng.label}`;
@@ -4691,7 +4769,7 @@ window.DBN_UTILS = {
         const rateNote = chR.fromHandoff
           ? `ความเร็วจริง (${chR.basisLabel}): ${chR.ifPerPersonHr} ใบ/ชม. · ~${chR.linesPerPersonDay} Lines/คน/วัน`
           : `ความเร็วตามตาราง (~${chR.linesPerPersonDay} Lines/คน/วัน)`;
-        const periodTxt = rng.isRange ? `ช่วง ${rng.label} (คิด Cap ${dayMult} วันทำงาน)` : `วันที่ ${rng.end}`;
+        const periodTxt = rng.isRange ? `ช่วง ${rng.label} (คิด Cap ${dayMult} วันทำงาน)` : `วันที่ ${fmtDMY(rng.end)}`;
         noteEl.textContent = `กำลังคน: ${ocManualHcOverride ? 'ปรับแก้เองชั่วคราว (Manual)' : ocHcSourceLabel} · ${rateNote} · ${periodTxt}`;
       }
 
@@ -5499,18 +5577,18 @@ window.DBN_UTILS = {
       };
 
       tbody.innerHTML = pageRows.map((r, i) => {
-        const sentShort = r.sentTime ? r.sentTime.replace(/^\d{4}-/, '').replace(' ', '<br/>') : '-';
+        const sentShort = r.sentTime ? fmtDMY(r.sentTime).replace(/\/\d{4}\s+/, '<br/>').replace(' ', '<br/>') : '-';
         const safeMemo = (r.memo || '').split('"').join('&quot;');
         return `
           <tr class="hover:bg-sky-50/40 transition">
             <td class="py-2.5 px-2.5 text-center text-slate-400 font-semibold">${startIdx + i + 1}</td>
             <td class="py-2.5 px-3">
               <div class="font-extrabold text-slate-900 font-mono">${r.ifNo || '-'}</div>
-              <div class="text-[10.5px] text-slate-400">วันที่: ${r.date || '-'} · ${r.hour || ''}</div>
+              <div class="text-[10.5px] text-slate-400">วันที่: ${fmtDMY(r.date)} · ${r.hour || ''}</div>
             </td>
             <td class="py-2.5 px-3">
               <div class="font-bold text-slate-800 font-mono">${r.soNo || '-'}</div>
-              <div class="text-[10.5px] text-slate-400">${r.soType || '-'} ${r.soDate ? '· ' + r.soDate : ''}</div>
+              <div class="text-[10.5px] text-slate-400">${r.soType || '-'} ${r.soDate ? '· ' + fmtDMY(r.soDate) : ''}</div>
               ${safeMemo ? `<div class="mt-0.5 text-[10px] text-amber-700 truncate max-w-[170px]" title="${safeMemo}">📝 ${safeMemo}</div>` : ''}
             </td>
             <td class="py-2.5 px-3">
